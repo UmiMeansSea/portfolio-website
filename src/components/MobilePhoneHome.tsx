@@ -141,13 +141,19 @@ export function MobilePhoneHome({
     const pointerId = e.pointerId;
     const startX = e.clientX;
     const startY = e.clientY;
+    const targetEl = e.currentTarget;
 
     const timer = window.setTimeout(() => {
       if (!dragCtxRef.current || dragCtxRef.current.pointerId !== pointerId) return;
       dragCtxRef.current.active = true;
+      try {
+        targetEl.setPointerCapture(pointerId);
+      } catch {
+        // ignore if pointer already released
+      }
       soundFx.playClick(640);
       setDragging({ item, fromPage: pageIdx, x: startX, y: startY });
-    }, 220);
+    }, 180);
 
     dragCtxRef.current = {
       item,
@@ -162,14 +168,20 @@ export function MobilePhoneHome({
     const onMove = (ev: PointerEvent) => {
       const ctx = dragCtxRef.current;
       if (!ctx || ev.pointerId !== pointerId) return;
+      const dx = ev.clientX - ctx.startX;
+      const dy = ev.clientY - ctx.startY;
       if (!ctx.active) {
-        if (Math.hypot(ev.clientX - ctx.startX, ev.clientY - ctx.startY) > 10) {
+        if (Math.hypot(dx, dy) > 12) {
           if (ctx.timer) clearTimeout(ctx.timer);
           ctx.timer = null;
           dragCtxRef.current = null;
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
           window.removeEventListener('pointercancel', onUp);
+          if (Math.abs(dx) > Math.abs(dy)) {
+            if (dx < -24 && page === 0) goToPage(1);
+            else if (dx > 24 && page === 1) goToPage(0);
+          }
         }
         return;
       }
@@ -185,10 +197,19 @@ export function MobilePhoneHome({
       window.removeEventListener('pointercancel', onUp);
       if (!ctx) return;
       if (ctx.timer) clearTimeout(ctx.timer);
+      try {
+        if (targetEl.hasPointerCapture(pointerId)) {
+          targetEl.releasePointerCapture(pointerId);
+        }
+      } catch {
+        // ignore
+      }
 
       if (!ctx.active) {
         dragCtxRef.current = null;
-        launch(ctx.item.id);
+        if (ev.type !== 'pointercancel') {
+          launch(ctx.item.id);
+        }
         return;
       }
 
@@ -213,7 +234,7 @@ export function MobilePhoneHome({
       const next: [MobileAppShortcut[], MobileAppShortcut[]] = [[...pages[0]], [...pages[1]]];
       const srcPage = next[ctx.fromPage];
       const srcIdx = srcPage.findIndex((x) => x.id === ctx.item.id);
-      let dstPageIdx = next[0].findIndex((x) => x.id === targetId) !== -1 ? 0 : 1;
+      const dstPageIdx = next[0].findIndex((x) => x.id === targetId) !== -1 ? 0 : 1;
       const dstIdx = next[dstPageIdx].findIndex((x) => x.id === targetId);
       if (srcIdx !== -1 && dstIdx !== -1) {
         const temp = next[dstPageIdx][dstIdx];
@@ -411,6 +432,8 @@ const appBtnStyle: React.CSSProperties = {
   textShadow: '0 1px 4px rgba(0,0,0,0.7)',
   userSelect: 'none',
   WebkitUserSelect: 'none',
+  WebkitTouchCallout: 'none',
+  touchAction: 'none',
 };
 
 const iconSlotStyle: React.CSSProperties = {
