@@ -3,6 +3,7 @@ import { CloudLightning, Compass, Monitor, Search, Volume2, VolumeX } from 'luci
 import { DesktopScene3D, WallpaperConfig } from './components/DesktopScene3D';
 import { ClapperboardIcon } from './components/ClapperboardIcon';
 import { BootSplash } from './components/BootSplash';
+import { LockScreen } from './components/LockScreen';
 import { TerminalApp } from './components/TerminalApp';
 import { OSWindow } from './components/OSWindow';
 import {
@@ -407,22 +408,44 @@ function formatMenuClock() {
 
 export function App() {
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
-  const [windows, setWindows] = useState<WindowState[]>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 768
-      ? []
-      : [
-          {
-            id: 'readme',
-            title: 'About me',
-            x: 420,
-            y: 62,
-            width: 620,
-            height: 530,
-            zIndex: 10,
-            minimized: false,
-          },
-        ]
-  );
+  const [locked, setLocked] = useState(true);
+  const [windows, setWindows] = useState<WindowState[]>(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) return [];
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
+    return [
+      {
+        id: 'photos',
+        title: 'Camera_Roll',
+        x: 18,
+        y: 44,
+        width: 470,
+        height: 410,
+        zIndex: 9,
+        minimized: false,
+      },
+      {
+        id: 'poems',
+        title: 'Poems.txt',
+        x: Math.max(540, vw - 445),
+        y: Math.max(280, vh - 365),
+        width: 420,
+        height: 310,
+        zIndex: 10,
+        minimized: false,
+      },
+      {
+        id: 'readme',
+        title: 'About me',
+        x: Math.max(180, Math.min(260, vw - 660)),
+        y: 96,
+        width: 580,
+        height: 500,
+        zIndex: 11,
+        minimized: false,
+      },
+    ];
+  });
 
   const [widgetTiles, setWidgetTiles] = useState<WidgetTiles>(loadWidgetTiles);
   const [trashedIds, setTrashedIds] = useState<string[]>(loadTrashedIds);
@@ -1454,7 +1477,7 @@ export function App() {
               />
             )}
             {w.id === 'poems' && <PoemsApp />}
-            {w.id === 'photos' && <PhotosApp />}
+            {w.id === 'photos' && <PhotosApp initialAlbumId="club-lumiere" initialPhotoIndex={4} />}
             {w.id === 'camcorder' && <CamcorderApp />}
             {w.id === 'bass' && <BassRigApp bassActive={bassActive} onToggleBass={setBassActive} />}
             {w.id === 'french' && (
@@ -2064,6 +2087,14 @@ export function App() {
               'repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.14) 0px, rgba(0, 0, 0, 0.14) 1px, transparent 1px, transparent 3px)',
             boxShadow: 'inset 0 0 80px rgba(0, 0, 0, 0.45)',
           }}
+        />
+      )}
+
+      {/* Lockscreen (resets on every page load/refresh) */}
+      {locked && (
+        <LockScreen
+          liveTime={liveTime}
+          onUnlock={() => setLocked(false)}
         />
       )}
 

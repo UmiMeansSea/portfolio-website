@@ -1382,10 +1382,16 @@ function loadCameraUserPhotos(): CameraPhotoItem[] {
   }
 }
 
-export function PhotosApp() {
+export function PhotosApp({
+  initialAlbumId = null,
+  initialPhotoIndex = null,
+}: {
+  initialAlbumId?: CameraAlbumId | 'all' | null;
+  initialPhotoIndex?: number | null;
+} = {}) {
   const [userPhotos, setUserPhotos] = useState<CameraPhotoItem[]>(loadCameraUserPhotos);
-  const [activeAlbumId, setActiveAlbumId] = useState<CameraAlbumId | 'all' | null>(null);
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [activeAlbumId, setActiveAlbumId] = useState<CameraAlbumId | 'all' | null>(initialAlbumId);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(initialPhotoIndex);
   const [zoom, setZoom] = useState(1);
   const viewportRef = useRef<HTMLDivElement>(null);
   const panStateRef = useRef<{
