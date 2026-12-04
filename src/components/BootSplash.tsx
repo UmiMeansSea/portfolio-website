@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { soundFx } from '../utils/soundFx';
 
 const BOOT_LINES = [
@@ -12,6 +12,8 @@ const BOOT_LINES = [
 
 export function BootSplash({ onDone }: { onDone: () => void }) {
   const [visibleLines, setVisibleLines] = useState(1);
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
 
   useEffect(() => {
     const timers: number[] = [];
@@ -19,16 +21,16 @@ export function BootSplash({ onDone }: { onDone: () => void }) {
       timers.push(
         window.setTimeout(() => {
           setVisibleLines(i);
-        }, (i - 1) * 190)
+        }, (i - 1) * 120)
       );
     }
     timers.push(
       window.setTimeout(() => {
-        onDone();
-      }, BOOT_LINES.length * 190 + 260)
+        onDoneRef.current();
+      }, BOOT_LINES.length * 120 + 220)
     );
     return () => timers.forEach(clearTimeout);
-  }, [onDone]);
+  }, []);
 
   return (
     <div
@@ -71,7 +73,7 @@ export function BootSplash({ onDone }: { onDone: () => void }) {
           <button
             onClick={() => {
               soundFx.playClick(600);
-              onDone();
+              onDoneRef.current();
             }}
             style={{
               background: 'rgba(255,255,255,0.08)',
