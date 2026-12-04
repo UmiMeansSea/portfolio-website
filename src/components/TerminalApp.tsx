@@ -157,14 +157,14 @@ export function TerminalApp({
       const subParts = arg.trim().split(/\s+/);
       const sub = (subParts[0] || '').toLowerCase();
       const rest = subParts.slice(1).join(' ');
-      const valid = ['walk', 'sit', 'lean', 'nap', 'sleep', 'code', 'laptop', 'juice', 'pet', 'say'];
+      const valid = ['walk', 'sit', 'lean', 'nap', 'sleep', 'code', 'laptop', 'juice', 'music', 'bored', 'shocked', 'blast', 'pet', 'say'];
       if (valid.includes(sub) && onCatCommand) {
         onCatCommand(sub, rest || undefined);
         out.push({ kind: 'accent', text: `[DEV] Cat state -> ${sub}${rest ? ` ("${rest}")` : ''}` });
       } else {
         out.push({
           kind: 'accent',
-          text: '[DEV] Usage: nekodev <walk|sit|lean|nap|code|juice|pet|say <msg>>',
+          text: '[DEV] Usage: nekodev <walk|sit|lean|nap|code|juice|music|bored|shocked|blast|pet|say <msg>>',
         });
       }
     } else if (cmd === 'sudo') {
