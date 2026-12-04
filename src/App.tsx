@@ -118,7 +118,7 @@ const WIDGET_STORAGE_KEY = 'aniket_os_widget_tiles_v2';
 const WALLPAPER_STORAGE_KEY = 'aniket_os_wallpaper_v1';
 const CUSTOM_ITEMS_STORAGE_KEY = 'aniket_os_custom_items_v1';
 const FOLDER_MAP_STORAGE_KEY = 'aniket_os_folder_map_v1';
-const STICKY_STORAGE_KEY = 'umi_os_sticky_notes_v1';
+const STICKY_STORAGE_KEY = 'umi_os_sticky_notes_v2';
 const CRT_STORAGE_KEY = 'umi_os_crt_v1';
 
 interface StickyNote {
@@ -131,14 +131,30 @@ interface StickyNote {
 
 const STICKY_COLORS = ['#fef08a', '#fbcfe8', '#bbf7d0', '#bae6fd'];
 
+function getDefaultStickyNotes(): StickyNote[] {
+  const defaultX =
+    typeof window !== 'undefined'
+      ? Math.max(520, Math.min(window.innerWidth - 520, 760))
+      : 760;
+  return [
+    {
+      id: 'sticky_welcome',
+      x: defaultX,
+      y: 96,
+      color: '#fef08a',
+      text: "Hi! nice to see you\nif this is your first time here\nHere's a to do list:\n1. Explore Projects_&_Work\n2. Try BMO.app or Bass_Rig.app\n3. Check out Videos & Camera_Roll\n4. Click the cow -> moo!",
+    },
+  ];
+}
+
 function loadStickyNotes(): StickyNote[] {
   try {
     const raw = localStorage.getItem(STICKY_STORAGE_KEY);
-    if (!raw) return [];
+    if (!raw) return getDefaultStickyNotes();
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed : getDefaultStickyNotes();
   } catch {
-    return [];
+    return getDefaultStickyNotes();
   }
 }
 
@@ -1830,8 +1846,8 @@ export function App() {
               position: 'fixed',
               left: note.x,
               top: note.y,
-              width: '196px',
-              minHeight: '155px',
+              width: '220px',
+              minHeight: '195px',
               zIndex: 8,
               background: note.color,
               color: '#1e242b',
