@@ -16,21 +16,6 @@ import { ClapperboardIcon } from './ClapperboardIcon';
 import { soundFx } from '../utils/soundFx';
 
 export function ReadmeApp({ onOpenApp }: { onOpenApp: (id: AppId) => void }) {
-  const [checkedTodos, setCheckedTodos] = useState<Record<string, boolean>>({});
-
-  const toggleTodo = (id: string) => {
-    soundFx.playClick(600);
-    setCheckedTodos((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
-  const thingsToDo: { id: string; label: string; app: AppId }[] = [
-    { id: 'todo-cv', label: 'Check out my latest CV & Zenodo papers', app: 'cv' },
-    { id: 'todo-projects', label: 'Inspect my GitHub projects & live demos', app: 'projects' },
-    { id: 'todo-eco', label: 'Drag the EcoAware pruning & QAT trade-off curve', app: 'ecoaware' },
-    { id: 'todo-bmo', label: 'Chat in French with BMO offline tutor', app: 'bmo' },
-    { id: 'todo-game', label: 'Survive waves in BINARY_SURVIVORS.exe', app: 'survivors' },
-  ];
-
   return (
     <div
       style={{
@@ -390,104 +375,6 @@ export function ReadmeApp({ onOpenApp }: { onOpenApp: (id: AppId) => void }) {
               Shooting camcorder tapes, cutting music video edits, and jotting late-night poems.
             </div>
           </button>
-        </div>
-      </div>
-
-      {/* Interactive "Things to Do" Checklist */}
-      <div
-        style={{
-          background: '#f5efe6',
-          borderTop: '1px solid rgba(27, 29, 33, 0.1)',
-          padding: '14px 20px',
-        }}
-      >
-        <div
-          style={{
-            fontFamily: '"JetBrains Mono", monospace',
-            fontWeight: 700,
-            fontSize: '11px',
-            color: '#18181b',
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
-            marginBottom: '8px',
-          }}
-        >
-          Things to do in Umi_OS
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-          {thingsToDo.map((item) => {
-            const done = !!checkedTodos[item.id];
-            return (
-              <div
-                key={item.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '8px',
-                  fontFamily: '"JetBrains Mono", monospace',
-                  fontSize: '11px',
-                }}
-              >
-                <button
-                  onClick={() => toggleTodo(item.id)}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '7px',
-                    cursor: 'pointer',
-                    color: done ? '#7a7d85' : '#18181b',
-                    textDecoration: done ? 'line-through' : 'none',
-                    textAlign: 'left',
-                    fontFamily: 'inherit',
-                    fontSize: 'inherit',
-                  }}
-                >
-                  <span
-                    style={{
-                      width: '13px',
-                      height: '13px',
-                      borderRadius: '3px',
-                      border: '1.5px solid #18181b',
-                      background: done ? '#18181b' : 'transparent',
-                      color: '#fff',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '9px',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {done ? '✓' : ''}
-                  </span>
-                  {item.label}
-                </button>
-                <button
-                  onClick={() => {
-                    soundFx.playClick(620);
-                    onOpenApp(item.app);
-                  }}
-                  style={{
-                    background: '#18181b',
-                    color: '#fbf7f2',
-                    border: 'none',
-                    borderRadius: '4px',
-                    padding: '2px 8px',
-                    fontSize: '10px',
-                    fontFamily: 'inherit',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    flexShrink: 0,
-                  }}
-                >
-                  Open →
-                </button>
-              </div>
-            );
-          })}
         </div>
       </div>
     </div>

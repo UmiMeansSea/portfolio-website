@@ -132,6 +132,14 @@ interface StickyNote {
 
 const STICKY_COLORS = ['#fef08a', '#fbcfe8', '#bbf7d0', '#bae6fd'];
 
+const STICKY_TODO_ITEMS: { app: AppId; label: string }[] = [
+  { app: 'cv', label: 'Latest CV & Zenodo papers' },
+  { app: 'projects', label: 'GitHub projects & demos' },
+  { app: 'ecoaware', label: 'EcoAware pruning curve' },
+  { app: 'bmo', label: 'BMO offline French tutor' },
+  { app: 'survivors', label: 'BINARY_SURVIVORS.exe' },
+];
+
 function getDefaultStickyNotes(): StickyNote[] {
   const defaultX =
     typeof window !== 'undefined'
@@ -143,7 +151,7 @@ function getDefaultStickyNotes(): StickyNote[] {
       x: defaultX,
       y: 96,
       color: '#fef08a',
-      text: "Hi! nice to see you\nif this is your first time here\nHere's a to do list:\n1. Explore Projects_&_Work\n2. Try BMO.app or Bass_Rig.app\n3. Check out Videos & Camera_Roll\n4. Click the cow -> moo!",
+      text: "Hi! nice to see you\nif this is your first time here\nHere's a to-do list:",
     },
   ];
 }
@@ -493,6 +501,7 @@ export function App() {
   const [spotlightOpen, setSpotlightOpen] = useState(false);
   const [spotlightQuery, setSpotlightQuery] = useState('');
   const [stickyNotes, setStickyNotes] = useState<StickyNote[]>(loadStickyNotes);
+  const [visitedApps, setVisitedApps] = useState<Record<string, boolean>>({});
 
   const [topZ, setTopZ] = useState(11);
   const [focusedId, setFocusedId] = useState<string>('readme');
@@ -537,6 +546,7 @@ export function App() {
 
   const openApp = (id: AppId) => {
     if (!muted) soundFx.playClick(580);
+    setVisitedApps((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
     const nextZ = topZ + 1;
     setTopZ(nextZ);
     setFocusedId(id);
@@ -1952,23 +1962,88 @@ export function App() {
                 ×
               </button>
             </div>
-            <textarea
-              value={note.text}
-              onChange={(e) => saveStickies(stickyNotes.map((n) => (n.id === note.id ? { ...n, text: e.target.value } : n)))}
-              placeholder="Write a sticky note..."
-              style={{
-                flex: 1,
-                background: 'transparent',
-                border: 'none',
-                outline: 'none',
-                resize: 'none',
-                padding: '8px 10px',
-                fontFamily: '"Caveat", "DM Sans", cursive, sans-serif',
-                fontSize: '15px',
-                lineHeight: 1.35,
-                color: '#1e242b',
-              }}
-            />
+            {note.id === 'sticky_welcome' ? (
+              <div
+                style={{
+                  padding: '8px 10px 10px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px',
+                  fontFamily: '"Caveat", "DM Sans", cursive, sans-serif',
+                  fontSize: '15px',
+                  lineHeight: 1.25,
+                  color: '#1e242b',
+                }}
+              >
+                <div>
+                  Hi! nice to see you<br />
+                  if this is your first time here<br />
+                  Here&apos;s a to-do list:
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '2px' }}>
+                  {STICKY_TODO_ITEMS.map((item) => {
+                    const done = !!visitedApps[item.app];
+                    return (
+                      <button
+                        key={item.app}
+                        onClick={() => openApp(item.app)}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          padding: 0,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                          fontFamily: '"JetBrains Mono", monospace',
+                          fontSize: '10.5px',
+                          color: done ? 'rgba(30, 36, 43, 0.5)' : '#1e242b',
+                          textDecoration: done ? 'line-through' : 'none',
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: '12px',
+                            height: '12px',
+                            borderRadius: '3px',
+                            border: '1.5px solid #1e242b',
+                            background: done ? '#1e242b' : 'transparent',
+                            color: note.color,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: '8.5px',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {done ? '✓' : ''}
+                        </span>
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <textarea
+                value={note.text}
+                onChange={(e) => saveStickies(stickyNotes.map((n) => (n.id === note.id ? { ...n, text: e.target.value } : n)))}
+                placeholder="Write a sticky note..."
+                style={{
+                  flex: 1,
+                  background: 'transparent',
+                  border: 'none',
+                  outline: 'none',
+                  resize: 'none',
+                  padding: '8px 10px',
+                  fontFamily: '"Caveat", "DM Sans", cursive, sans-serif',
+                  fontSize: '15px',
+                  lineHeight: 1.35,
+                  color: '#1e242b',
+                }}
+              />
+            )}
           </div>
         ))}
 
