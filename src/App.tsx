@@ -3,6 +3,7 @@ import { CloudLightning, Compass, Monitor, Search, Volume2, VolumeX } from 'luci
 import { DesktopScene3D, WallpaperConfig } from './components/DesktopScene3D';
 import { ClapperboardIcon } from './components/ClapperboardIcon';
 import { BootSplash } from './components/BootSplash';
+import { DesktopCatBuddy } from './components/DesktopCatBuddy';
 import { LockScreen } from './components/LockScreen';
 import { TerminalApp } from './components/TerminalApp';
 import { OSWindow } from './components/OSWindow';
@@ -491,6 +492,7 @@ export function App() {
       return false;
     }
   });
+  const [showCat, setShowCat] = useState(true);
   const [crtMode, setCrtMode] = useState(() => {
     try {
       return localStorage.getItem(CRT_STORAGE_KEY) === '1';
@@ -2108,6 +2110,7 @@ export function App() {
                   run: () => openApp('projects'),
                 })),
                 { label: 'New Sticky Note', hint: 'Action', run: () => addStickyNote() },
+                { label: showCat ? 'Hide Cat Buddy' : 'Show Cat Buddy', hint: 'Action', run: () => setShowCat((v) => !v) },
                 { label: 'Toggle CRT Scanlines', hint: 'Action', run: toggleCrtMode },
                 { label: 'Arrange Desktop Icons', hint: 'Action', run: handleArrangeIcons },
               ]
@@ -2164,6 +2167,9 @@ export function App() {
           }}
         />
       )}
+
+      {/* Desktop Cat Buddy */}
+      {showCat && !locked && <DesktopCatBuddy muted={muted} bassActive={bassActive} />}
 
       {/* Lockscreen (resets on every page load/refresh) */}
       {locked && (
