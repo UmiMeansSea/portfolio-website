@@ -1022,8 +1022,11 @@ export function App() {
         <MobilePhoneHome
           liveTime={liveTime}
           trashedCount={5 + trashedIds.length}
+          hiddenIds={[...trashedIds, ...Object.keys(folderMap)]}
           onOpenApp={openApp}
           onOpenGitHub={openGitHub}
+          onMoveToFolder={moveItemIntoFolder}
+          onMoveToTrash={moveShortcutToTrash}
           renderIcon={(kind, thumb) => (
             <DesktopArtIcon
               kind={kind as Parameters<typeof DesktopArtIcon>[0]['kind']}

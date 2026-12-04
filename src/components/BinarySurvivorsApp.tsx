@@ -809,195 +809,61 @@ export function BinarySurvivorsApp({ onExit }: { onExit: () => void }) {
         </div>
       </div>
 
-      {/* Arena Canvas */}
-      <div style={{ position: 'relative', flex: 1, minHeight: '240px', borderRadius: '8px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.18)' }}>
-        <canvas
-          ref={canvasRef}
-          width={680}
-          height={440}
-          onPointerMove={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            if (gameRef.current && rect.width > 0 && rect.height > 0) {
-              gameRef.current.mouse.x = ((e.clientX - rect.left) / rect.width) * 680;
-              gameRef.current.mouse.y = ((e.clientY - rect.top) / rect.height) * 440;
-            }
+      {/* Arena Canvas (locked 680:440 rectangle) */}
+      <div
+        style={{
+          position: 'relative',
+          flex: 1,
+          minHeight: '180px',
+          borderRadius: '8px',
+          overflow: 'hidden',
+          border: '1px solid rgba(255,255,255,0.18)',
+          background: '#0d0b14',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <div
+          style={{
+            position: 'relative',
+            width: '100%',
+            maxWidth: '100%',
+            aspectRatio: '680 / 440',
+            maxHeight: '100%',
           }}
-          onPointerDown={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            if (gameRef.current && rect.width > 0 && rect.height > 0) {
-              gameRef.current.mouse.x = ((e.clientX - rect.left) / rect.width) * 680;
-              gameRef.current.mouse.y = ((e.clientY - rect.top) / rect.height) * 440;
-              gameRef.current.mouse.down = true;
-            }
-          }}
-          onPointerUp={() => {
-            if (gameRef.current) gameRef.current.mouse.down = false;
-          }}
-          onPointerCancel={() => {
-            if (gameRef.current) gameRef.current.mouse.down = false;
-          }}
-          onPointerLeave={() => {
-            if (gameRef.current) gameRef.current.mouse.down = false;
-          }}
-          style={{ width: '100%', height: '100%', display: 'block', cursor: 'crosshair', background: '#0d0b14', touchAction: 'none' }}
-        />
-
-        {/* Virtual Twin-Stick Touch Controls (Mobile / Touch Pad) */}
-        {showTouchControls && gameState === 'playing' && (
-          <>
-            {/* Left Move Joystick */}
-            <div
-              onPointerDown={(e) => {
-                e.stopPropagation();
-                e.currentTarget.setPointerCapture(e.pointerId);
-                const rect = e.currentTarget.getBoundingClientRect();
-                const cx = rect.left + rect.width / 2;
-                const cy = rect.top + rect.height / 2;
-                const maxR = rect.width / 2 - 14;
-                const rawDx = e.clientX - cx;
-                const rawDy = e.clientY - cy;
-                const dist = Math.hypot(rawDx, rawDy);
-                const clamped = dist > maxR ? maxR / dist : 1;
-                const kx = rawDx * clamped;
-                const ky = rawDy * clamped;
-                moveStickRef.current = { active: true, pointerId: e.pointerId, dx: kx / maxR, dy: ky / maxR };
-                setMoveKnob({ x: kx, y: ky });
-              }}
-              onPointerMove={(e) => {
-                if (!moveStickRef.current.active || moveStickRef.current.pointerId !== e.pointerId) return;
-                const rect = e.currentTarget.getBoundingClientRect();
-                const cx = rect.left + rect.width / 2;
-                const cy = rect.top + rect.height / 2;
-                const maxR = rect.width / 2 - 14;
-                const rawDx = e.clientX - cx;
-                const rawDy = e.clientY - cy;
-                const dist = Math.hypot(rawDx, rawDy);
-                const clamped = dist > maxR ? maxR / dist : 1;
-                const kx = rawDx * clamped;
-                const ky = rawDy * clamped;
-                moveStickRef.current.dx = kx / maxR;
-                moveStickRef.current.dy = ky / maxR;
-                setMoveKnob({ x: kx, y: ky });
-              }}
-              onPointerUp={(e) => {
-                if (moveStickRef.current.pointerId !== e.pointerId) return;
-                moveStickRef.current = { active: false, pointerId: null, dx: 0, dy: 0 };
-                setMoveKnob({ x: 0, y: 0 });
-              }}
-              onPointerCancel={() => {
-                moveStickRef.current = { active: false, pointerId: null, dx: 0, dy: 0 };
-                setMoveKnob({ x: 0, y: 0 });
-              }}
-              style={{
-                position: 'absolute',
-                left: '14px',
-                bottom: '14px',
-                width: '92px',
-                height: '92px',
-                borderRadius: '50%',
-                background: 'rgba(18, 26, 40, 0.55)',
-                border: '1.5px solid rgba(74, 222, 128, 0.45)',
-                backdropFilter: 'blur(4px)',
-                touchAction: 'none',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                zIndex: 8,
-              }}
-            >
-              <div
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '50%',
-                  background: 'rgba(74, 222, 128, 0.55)',
-                  border: '1.5px solid #4ade80',
-                  transform: `translate(${moveKnob.x}px, ${moveKnob.y}px)`,
-                  pointerEvents: 'none',
-                }}
-              />
-              <span style={{ position: 'absolute', bottom: '4px', fontSize: '9px', color: '#86efac', fontFamily: '"JetBrains Mono", monospace', pointerEvents: 'none' }}>
-                MOVE
-              </span>
-            </div>
-
-            {/* Right Aim & Fire Joystick */}
-            <div
-              onPointerDown={(e) => {
-                e.stopPropagation();
-                e.currentTarget.setPointerCapture(e.pointerId);
-                const rect = e.currentTarget.getBoundingClientRect();
-                const cx = rect.left + rect.width / 2;
-                const cy = rect.top + rect.height / 2;
-                const maxR = rect.width / 2 - 14;
-                const rawDx = e.clientX - cx;
-                const rawDy = e.clientY - cy;
-                const dist = Math.hypot(rawDx, rawDy);
-                const clamped = dist > maxR ? maxR / dist : 1;
-                const kx = rawDx * clamped;
-                const ky = rawDy * clamped;
-                aimStickRef.current = { active: true, pointerId: e.pointerId, dx: kx / maxR, dy: ky / maxR };
-                setAimKnob({ x: kx, y: ky });
-              }}
-              onPointerMove={(e) => {
-                if (!aimStickRef.current.active || aimStickRef.current.pointerId !== e.pointerId) return;
-                const rect = e.currentTarget.getBoundingClientRect();
-                const cx = rect.left + rect.width / 2;
-                const cy = rect.top + rect.height / 2;
-                const maxR = rect.width / 2 - 14;
-                const rawDx = e.clientX - cx;
-                const rawDy = e.clientY - cy;
-                const dist = Math.hypot(rawDx, rawDy);
-                const clamped = dist > maxR ? maxR / dist : 1;
-                const kx = rawDx * clamped;
-                const ky = rawDy * clamped;
-                aimStickRef.current.dx = kx / maxR;
-                aimStickRef.current.dy = ky / maxR;
-                setAimKnob({ x: kx, y: ky });
-              }}
-              onPointerUp={(e) => {
-                if (aimStickRef.current.pointerId !== e.pointerId) return;
-                aimStickRef.current = { active: false, pointerId: null, dx: 0, dy: 0 };
-                setAimKnob({ x: 0, y: 0 });
-              }}
-              onPointerCancel={() => {
-                aimStickRef.current = { active: false, pointerId: null, dx: 0, dy: 0 };
-                setAimKnob({ x: 0, y: 0 });
-              }}
-              style={{
-                position: 'absolute',
-                right: '14px',
-                bottom: '14px',
-                width: '92px',
-                height: '92px',
-                borderRadius: '50%',
-                background: 'rgba(18, 26, 40, 0.55)',
-                border: '1.5px solid rgba(251, 113, 133, 0.45)',
-                backdropFilter: 'blur(4px)',
-                touchAction: 'none',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                zIndex: 8,
-              }}
-            >
-              <div
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '50%',
-                  background: 'rgba(251, 113, 133, 0.55)',
-                  border: '1.5px solid #fb7185',
-                  transform: `translate(${aimKnob.x}px, ${aimKnob.y}px)`,
-                  pointerEvents: 'none',
-                }}
-              />
-              <span style={{ position: 'absolute', bottom: '4px', fontSize: '9px', color: '#fda4af', fontFamily: '"JetBrains Mono", monospace', pointerEvents: 'none' }}>
-                AIM
-              </span>
-            </div>
-          </>
-        )}
+        >
+          <canvas
+            ref={canvasRef}
+            width={680}
+            height={440}
+            onPointerMove={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              if (gameRef.current && rect.width > 0 && rect.height > 0) {
+                gameRef.current.mouse.x = ((e.clientX - rect.left) / rect.width) * 680;
+                gameRef.current.mouse.y = ((e.clientY - rect.top) / rect.height) * 440;
+              }
+            }}
+            onPointerDown={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              if (gameRef.current && rect.width > 0 && rect.height > 0) {
+                gameRef.current.mouse.x = ((e.clientX - rect.left) / rect.width) * 680;
+                gameRef.current.mouse.y = ((e.clientY - rect.top) / rect.height) * 440;
+                gameRef.current.mouse.down = true;
+              }
+            }}
+            onPointerUp={() => {
+              if (gameRef.current) gameRef.current.mouse.down = false;
+            }}
+            onPointerCancel={() => {
+              if (gameRef.current) gameRef.current.mouse.down = false;
+            }}
+            onPointerLeave={() => {
+              if (gameRef.current) gameRef.current.mouse.down = false;
+            }}
+            style={{ width: '100%', height: '100%', display: 'block', cursor: 'crosshair', background: '#0d0b14', touchAction: 'none' }}
+          />
+        </div>
 
         {/* Title Screen Overlay */}
         {gameState === 'title' && (
@@ -1102,6 +968,163 @@ export function BinarySurvivorsApp({ onExit }: { onExit: () => void }) {
           </div>
         )}
       </div>
+
+      {/* Dedicated Twin-Stick Touch Pad Below Arena */}
+      {showTouchControls && gameState === 'playing' && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '4px 18px',
+            flexShrink: 0,
+          }}
+        >
+          {/* Left Move Joystick */}
+          <div
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              e.currentTarget.setPointerCapture(e.pointerId);
+              const rect = e.currentTarget.getBoundingClientRect();
+              const cx = rect.left + rect.width / 2;
+              const cy = rect.top + rect.height / 2;
+              const maxR = rect.width / 2 - 14;
+              const rawDx = e.clientX - cx;
+              const rawDy = e.clientY - cy;
+              const dist = Math.hypot(rawDx, rawDy);
+              const clamped = dist > maxR ? maxR / dist : 1;
+              const kx = rawDx * clamped;
+              const ky = rawDy * clamped;
+              moveStickRef.current = { active: true, pointerId: e.pointerId, dx: kx / maxR, dy: ky / maxR };
+              setMoveKnob({ x: kx, y: ky });
+            }}
+            onPointerMove={(e) => {
+              if (!moveStickRef.current.active || moveStickRef.current.pointerId !== e.pointerId) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const cx = rect.left + rect.width / 2;
+              const cy = rect.top + rect.height / 2;
+              const maxR = rect.width / 2 - 14;
+              const rawDx = e.clientX - cx;
+              const rawDy = e.clientY - cy;
+              const dist = Math.hypot(rawDx, rawDy);
+              const clamped = dist > maxR ? maxR / dist : 1;
+              const kx = rawDx * clamped;
+              const ky = rawDy * clamped;
+              moveStickRef.current.dx = kx / maxR;
+              moveStickRef.current.dy = ky / maxR;
+              setMoveKnob({ x: kx, y: ky });
+            }}
+            onPointerUp={(e) => {
+              if (moveStickRef.current.pointerId !== e.pointerId) return;
+              moveStickRef.current = { active: false, pointerId: null, dx: 0, dy: 0 };
+              setMoveKnob({ x: 0, y: 0 });
+            }}
+            onPointerCancel={() => {
+              moveStickRef.current = { active: false, pointerId: null, dx: 0, dy: 0 };
+              setMoveKnob({ x: 0, y: 0 });
+            }}
+            style={{
+              position: 'relative',
+              width: '92px',
+              height: '92px',
+              borderRadius: '50%',
+              background: 'rgba(18, 26, 40, 0.72)',
+              border: '1.5px solid rgba(74, 222, 128, 0.5)',
+              touchAction: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <div
+              style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: '50%',
+                background: 'rgba(74, 222, 128, 0.55)',
+                border: '1.5px solid #4ade80',
+                transform: `translate(${moveKnob.x}px, ${moveKnob.y}px)`,
+                pointerEvents: 'none',
+              }}
+            />
+            <span style={{ position: 'absolute', bottom: '4px', fontSize: '9px', color: '#86efac', fontFamily: '"JetBrains Mono", monospace', pointerEvents: 'none' }}>
+              MOVE
+            </span>
+          </div>
+
+          {/* Right Aim & Fire Joystick */}
+          <div
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              e.currentTarget.setPointerCapture(e.pointerId);
+              const rect = e.currentTarget.getBoundingClientRect();
+              const cx = rect.left + rect.width / 2;
+              const cy = rect.top + rect.height / 2;
+              const maxR = rect.width / 2 - 14;
+              const rawDx = e.clientX - cx;
+              const rawDy = e.clientY - cy;
+              const dist = Math.hypot(rawDx, rawDy);
+              const clamped = dist > maxR ? maxR / dist : 1;
+              const kx = rawDx * clamped;
+              const ky = rawDy * clamped;
+              aimStickRef.current = { active: true, pointerId: e.pointerId, dx: kx / maxR, dy: ky / maxR };
+              setAimKnob({ x: kx, y: ky });
+            }}
+            onPointerMove={(e) => {
+              if (!aimStickRef.current.active || aimStickRef.current.pointerId !== e.pointerId) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const cx = rect.left + rect.width / 2;
+              const cy = rect.top + rect.height / 2;
+              const maxR = rect.width / 2 - 14;
+              const rawDx = e.clientX - cx;
+              const rawDy = e.clientY - cy;
+              const dist = Math.hypot(rawDx, rawDy);
+              const clamped = dist > maxR ? maxR / dist : 1;
+              const kx = rawDx * clamped;
+              const ky = rawDy * clamped;
+              aimStickRef.current.dx = kx / maxR;
+              aimStickRef.current.dy = ky / maxR;
+              setAimKnob({ x: kx, y: ky });
+            }}
+            onPointerUp={(e) => {
+              if (aimStickRef.current.pointerId !== e.pointerId) return;
+              aimStickRef.current = { active: false, pointerId: null, dx: 0, dy: 0 };
+              setAimKnob({ x: 0, y: 0 });
+            }}
+            onPointerCancel={() => {
+              aimStickRef.current = { active: false, pointerId: null, dx: 0, dy: 0 };
+              setAimKnob({ x: 0, y: 0 });
+            }}
+            style={{
+              position: 'relative',
+              width: '92px',
+              height: '92px',
+              borderRadius: '50%',
+              background: 'rgba(18, 26, 40, 0.72)',
+              border: '1.5px solid rgba(251, 113, 133, 0.5)',
+              touchAction: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <div
+              style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: '50%',
+                background: 'rgba(251, 113, 133, 0.55)',
+                border: '1.5px solid #fb7185',
+                transform: `translate(${aimKnob.x}px, ${aimKnob.y}px)`,
+                pointerEvents: 'none',
+              }}
+            />
+            <span style={{ position: 'absolute', bottom: '4px', fontSize: '9px', color: '#fda4af', fontFamily: '"JetBrains Mono", monospace', pointerEvents: 'none' }}>
+              AIM
+            </span>
+          </div>
+        </div>
+      )}
 
       <div style={{ fontSize: '11px', fontFamily: '"JetBrains Mono", monospace', color: '#9eb2c6', textAlign: 'center' }}>
         {showTouchControls
