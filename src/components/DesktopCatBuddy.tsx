@@ -54,12 +54,20 @@ const DRAG_REACTIONS = [
   'do NOT drop me in Trash!!',
 ];
 
+export interface CatCommand {
+  action: string;
+  arg?: string;
+  nonce: number;
+}
+
 export function DesktopCatBuddy({
   muted,
   bassActive,
+  command,
 }: {
   muted: boolean;
   bassActive: boolean;
+  command?: CatCommand | null;
 }) {
   const [pos, setPos] = useState(() => ({
     x: typeof window !== 'undefined' ? Math.max(80, window.innerWidth * 0.28) : 280,
@@ -71,7 +79,6 @@ export function DesktopCatBuddy({
   const [blink, setBlink] = useState(false);
   const [bubble, setBubble] = useState<string | null>('meow~ tap me!');
   const [dragging, setDragging] = useState(false);
-  const [showActions, setShowActions] = useState(false);
   const [petAnim, setPetAnim] = useState<'none' | 'hop' | 'wiggle' | 'stretch'>('none');
   const [nearTrash, setNearTrash] = useState(false);
 
@@ -227,6 +234,22 @@ export function DesktopCatBuddy({
     showBubble(nextReaction(next, HABIT_REACTIONS[next]));
   };
 
+  useEffect(() => {
+    if (!command) return;
+    const act = command.action.toLowerCase();
+    if (act === 'walk') triggerHabit('walk');
+    else if (act === 'sit') triggerHabit('sit');
+    else if (act === 'lean') triggerHabit('lean');
+    else if (act === 'sleep' || act === 'nap') triggerHabit('sleep');
+    else if (act === 'laptop' || act === 'code') triggerHabit('laptop');
+    else if (act === 'juice') triggerHabit('juice');
+    else if (act === 'pet') triggerPet();
+    else if (act === 'say' && command.arg) {
+      if (!muted) soundFx.playMeow();
+      showBubble(command.arg, 3200);
+    }
+  }, [command]);
+
   const triggerPet = () => {
     const idx = (reactionIdxRef.current['pet'] ?? 0) % PET_REACTIONS.length;
     reactionIdxRef.current['pet'] = idx + 1;
@@ -292,7 +315,6 @@ export function DesktopCatBuddy({
         }
       } else {
         triggerPet();
-        setShowActions((v) => !v);
       }
     };
 
@@ -317,11 +339,7 @@ export function DesktopCatBuddy({
   return (
     <div
       onPointerDown={handlePointerDown}
-      onMouseEnter={() => setShowActions(true)}
-      onMouseLeave={() => {
-        if (!dragging) setShowActions(false);
-      }}
-      title="Desktop Cat Buddy (Click to pet & open habits, drag to move)"
+      title="Desktop Cat Buddy (Click to pet, drag to move)"
       style={{
         position: 'fixed',
         left: pos.x,
@@ -342,7 +360,7 @@ export function DesktopCatBuddy({
             bottom: '100%',
             left: '50%',
             transform: 'translateX(-50%)',
-            marginBottom: showActions ? '32px' : '4px',
+            marginBottom: '4px',
             background: 'rgba(255, 255, 255, 0.95)',
             color: '#18181b',
             fontFamily: '"JetBrains Mono", monospace',
@@ -353,63 +371,9 @@ export function DesktopCatBuddy({
             whiteSpace: 'nowrap',
             boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
             pointerEvents: 'none',
-            transition: 'margin-bottom 0.14s ease',
           }}
         >
           {bubble}
-        </div>
-      )}
-
-      {/* Interactive Habit Pill Bar (Each action has 3+ rotating reactions!) */}
-      {showActions && !dragging && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: '100%',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            marginBottom: '4px',
-            display: 'flex',
-            gap: '3px',
-            background: 'rgba(14, 22, 36, 0.88)',
-            backdropFilter: 'blur(10px)',
-            border: '1px solid rgba(255,255,255,0.2)',
-            borderRadius: '999px',
-            padding: '3px 5px',
-            boxShadow: '0 8px 20px rgba(0,0,0,0.45)',
-          }}
-        >
-          {(
-            [
-              ['walk', 'Walk'],
-              ['sit', 'Sit'],
-              ['lean', 'Lean'],
-              ['sleep', 'Nap'],
-              ['laptop', 'Code'],
-              ['juice', 'Juice'],
-            ] as [Exclude<CatHabit, 'happy'>, string][]
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              onClick={(e) => {
-                e.stopPropagation();
-                triggerHabit(id);
-              }}
-              style={{
-                background: habit === id ? '#7ec8e3' : 'transparent',
-                color: habit === id ? '#0e1622' : '#e6edf6',
-                border: 'none',
-                borderRadius: '999px',
-                padding: '2px 6px',
-                fontSize: '9.5px',
-                fontWeight: 700,
-                fontFamily: '"JetBrains Mono", monospace',
-                cursor: 'pointer',
-              }}
-            >
-              {label}
-            </button>
-          ))}
         </div>
       )}
 

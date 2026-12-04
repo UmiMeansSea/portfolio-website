@@ -3,7 +3,7 @@ import { CloudLightning, Compass, Monitor, Search, Volume2, VolumeX } from 'luci
 import { DesktopScene3D, WallpaperConfig } from './components/DesktopScene3D';
 import { ClapperboardIcon } from './components/ClapperboardIcon';
 import { BootSplash } from './components/BootSplash';
-import { DesktopCatBuddy } from './components/DesktopCatBuddy';
+import { CatCommand, DesktopCatBuddy } from './components/DesktopCatBuddy';
 import { LockScreen } from './components/LockScreen';
 import { TerminalApp } from './components/TerminalApp';
 import { OSWindow } from './components/OSWindow';
@@ -493,6 +493,7 @@ export function App() {
     }
   });
   const [showCat, setShowCat] = useState(true);
+  const [catCommand, setCatCommand] = useState<CatCommand | null>(null);
   const [crtMode, setCrtMode] = useState(() => {
     try {
       return localStorage.getItem(CRT_STORAGE_KEY) === '1';
@@ -1509,7 +1510,14 @@ export function App() {
             )}
             {w.id === 'romanticists' && <RomanticistsApp />}
             {w.id === 'terminal' && (
-              <TerminalApp onOpenApp={openApp} onToggleCrt={toggleCrtMode} />
+              <TerminalApp
+                onOpenApp={openApp}
+                onToggleCrt={toggleCrtMode}
+                onCatCommand={(action, arg) => {
+                  setShowCat(true);
+                  setCatCommand({ action, arg, nonce: Date.now() });
+                }}
+              />
             )}
             {w.id === 'wallpaper' && (
               <WallpaperApp wallpaper={wallpaper} onChangeWallpaper={updateWallpaper} />
@@ -2170,7 +2178,7 @@ export function App() {
       )}
 
       {/* Desktop Cat Buddy */}
-      {showCat && !locked && <DesktopCatBuddy muted={muted} bassActive={bassActive} />}
+      {showCat && !locked && <DesktopCatBuddy muted={muted} bassActive={bassActive} command={catCommand} />}
 
       {/* Lockscreen (resets on every page load/refresh) */}
       {locked && (

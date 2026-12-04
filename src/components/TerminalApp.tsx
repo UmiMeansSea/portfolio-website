@@ -38,9 +38,11 @@ const APP_ALIASES: Record<string, AppId> = {
 export function TerminalApp({
   onOpenApp,
   onToggleCrt,
+  onCatCommand,
 }: {
   onOpenApp: (id: AppId) => void;
   onToggleCrt: () => void;
+  onCatCommand?: (action: string, arg?: string) => void;
 }) {
   const [lines, setLines] = useState<TermLine[]>([
     { id: 1, kind: 'accent', text: 'Umi_OS Shell v2.6 — Type "help" to see available commands.' },
@@ -150,6 +152,20 @@ export function TerminalApp({
         out.push({ kind: 'accent', text: `Launching ${target}...` });
       } else {
         out.push({ kind: 'out', text: `Unknown app "${arg}". Try: open projects, open cv, open bmo, open bass` });
+      }
+    } else if (cmd === 'nekodev') {
+      const subParts = arg.trim().split(/\s+/);
+      const sub = (subParts[0] || '').toLowerCase();
+      const rest = subParts.slice(1).join(' ');
+      const valid = ['walk', 'sit', 'lean', 'nap', 'sleep', 'code', 'laptop', 'juice', 'pet', 'say'];
+      if (valid.includes(sub) && onCatCommand) {
+        onCatCommand(sub, rest || undefined);
+        out.push({ kind: 'accent', text: `[DEV] Cat state -> ${sub}${rest ? ` ("${rest}")` : ''}` });
+      } else {
+        out.push({
+          kind: 'accent',
+          text: '[DEV] Usage: nekodev <walk|sit|lean|nap|code|juice|pet|say <msg>>',
+        });
       }
     } else if (cmd === 'sudo') {
       out.push({ kind: 'out', text: 'Nice try! Only Toes the cat has root access here.' });
