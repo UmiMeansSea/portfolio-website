@@ -1618,6 +1618,7 @@ export function PhotosApp({
                 src={selected.src}
                 alt={selected.title}
                 draggable={false}
+                decoding="async"
                 style={{
                   width: zoom === 1 ? '100%' : `${zoom * 100}%`,
                   height: zoom === 1 ? '100%' : 'auto',
@@ -1920,6 +1921,8 @@ export function PhotosApp({
                       <img
                         src={item.src}
                         alt={item.title}
+                        decoding="async"
+                        loading="eager"
                         style={{ width: '100%', height: '92px', objectFit: 'cover', borderRadius: '4px', display: 'block' }}
                       />
                     )}

@@ -30,7 +30,7 @@ import { BinarySurvivorsApp } from './components/BinarySurvivorsApp';
 import { BrowserApp, BrowserTabId } from './components/BrowserApp';
 import { RomanticistsApp } from './components/RomanticistsApp';
 import { MobilePhoneHome } from './components/MobilePhoneHome';
-import { AppId, PROJECTS_DATA } from './data/osData';
+import { AppId, CAMERA_ROLL_ITEMS, PROJECTS_DATA } from './data/osData';
 import { soundFx } from './utils/soundFx';
 
 interface WindowState {
@@ -505,6 +505,43 @@ export function App() {
   const [spotlightQuery, setSpotlightQuery] = useState('');
   const [stickyNotes, setStickyNotes] = useState<StickyNote[]>(loadStickyNotes);
   const [visitedApps, setVisitedApps] = useState<Record<string, boolean>>({});
+  const preloadedRef = useRef(false);
+
+  // Preload gallery images & videos in the background as soon as the user unlocks
+  useEffect(() => {
+    if (locked || preloadedRef.current) return;
+    preloadedRef.current = true;
+
+    const preloadImages = () => {
+      for (const item of CAMERA_ROLL_ITEMS) {
+        if (item.mediaType === 'video') continue;
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = item.src;
+      }
+      for (const proj of PROJECTS_DATA) {
+        for (const shot of proj.screenshots) {
+          if (shot.src.startsWith('/')) {
+            const img = new Image();
+            img.decoding = 'async';
+            img.src = shot.src;
+          }
+        }
+      }
+    };
+
+    const preloadVideos = () => {
+      for (const item of CAMERA_ROLL_ITEMS) {
+        if (item.mediaType === 'video') {
+          fetch(item.src, { priority: 'low' } as RequestInit).catch(() => {});
+        }
+      }
+    };
+
+    preloadImages();
+    const timer = window.setTimeout(preloadVideos, 600);
+    return () => clearTimeout(timer);
+  }, [locked]);
 
   const [topZ, setTopZ] = useState(11);
   const [focusedId, setFocusedId] = useState<string>('readme');

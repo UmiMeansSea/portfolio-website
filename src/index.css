@@ -24,6 +24,11 @@ body.is-dragging * {
   -webkit-user-select: none !important;
 }
 
+.os-scroll {
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+}
+
 .os-scroll::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -34,6 +39,31 @@ body.is-dragging * {
 .os-scroll::-webkit-scrollbar-thumb {
   background: rgba(160, 178, 198, 0.25);
   border-radius: 3px;
+}
+
+@keyframes osWindowPop {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.os-window {
+  animation: osWindowPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+button,
+a {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 @keyframes recBlink {

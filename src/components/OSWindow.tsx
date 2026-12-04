@@ -130,6 +130,7 @@ export function OSWindow({
           ? '0 22px 54px rgba(8, 15, 30, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.35)'
           : '0 12px 30px rgba(8, 15, 30, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22)',
         overflow: 'hidden',
+        transition: 'border-radius 0.2s ease, box-shadow 0.2s ease',
       }}
     >
       {/* Brushed Glass Header */}
