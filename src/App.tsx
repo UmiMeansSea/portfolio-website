@@ -1232,6 +1232,7 @@ export function App() {
           return (
             <button
               key={sc.id}
+              data-icon-label={sc.label.replace('\n', ' ')}
               ref={(el) => {
                 if (isFolderItem(sc.id)) {
                   folderRefs.current[sc.id] = el;
@@ -1838,7 +1839,7 @@ export function App() {
 
         <div style={{ width: '1px', height: isMobile ? '26px' : '32px', background: 'rgba(255, 255, 255, 0.28)', margin: '0 2px' }} />
 
-        <div ref={trashRef}>
+        <div ref={trashRef} data-trash-zone="true">
           <DockTile
             onClick={() => openApp('trash')}
             title={`Trash (${5 + trashedIds.length} items — drag icons here to delete)`}

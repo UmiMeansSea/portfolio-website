@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { soundFx } from '../utils/soundFx';
 
-type CatHabit = 'walk' | 'sit' | 'sleep' | 'laptop' | 'juice' | 'happy';
+type CatHabit = 'walk' | 'sit' | 'sleep' | 'laptop' | 'juice' | 'lean' | 'happy';
 
 const HABIT_REACTIONS: Record<Exclude<CatHabit, 'happy'>, string[]> = {
   walk: [
@@ -29,7 +29,18 @@ const HABIT_REACTIONS: Record<Exclude<CatHabit, 'happy'>, string[]> = {
     'hydrating for frugal AI research',
     '*sips straw* ahh, refreshing~',
   ],
+  lean: [
+    '*leans casually on this icon*',
+    'just chilling here~',
+    'this icon makes a great pillow',
+  ],
 };
+
+const TRASH_PANIC_LINES = [
+  "nooo don't leave me here!!",
+  "i'll be good! not the trash can!!",
+  'help!! nooo not here!!',
+];
 
 const PET_REACTIONS: { text: string; soundFreq: number; anim: 'hop' | 'wiggle' | 'stretch' }[] = [
   { text: '♥ purrr! more pets!', soundFreq: 660, anim: 'hop' },
@@ -62,9 +73,10 @@ export function DesktopCatBuddy({
   const [dragging, setDragging] = useState(false);
   const [showActions, setShowActions] = useState(false);
   const [petAnim, setPetAnim] = useState<'none' | 'hop' | 'wiggle' | 'stretch'>('none');
+  const [nearTrash, setNearTrash] = useState(false);
 
   const reactionIdxRef = useRef<Record<string, number>>({});
-  const targetRef = useRef<{ x: number; y: number }>({ x: 460, y: pos.y });
+  const targetRef = useRef<{ x: number; y: number; iconLabel?: string; arriveHabit?: CatHabit }>({ x: 460, y: pos.y });
   const habitRef = useRef<CatHabit>(habit);
   habitRef.current = habit;
   const draggingRef = useRef(dragging);
@@ -95,26 +107,52 @@ export function DesktopCatBuddy({
     return () => clearInterval(id);
   }, []);
 
-  // Autonomous personality loop cycling through walk, sit, sleep, laptop, juice
+  const isPointNearTrash = (cx: number, cy: number) => {
+    const trashEl = document.querySelector('[data-trash-zone="true"]');
+    if (!trashEl) return false;
+    const r = trashEl.getBoundingClientRect();
+    return cx >= r.left - 70 && cx <= r.right + 70 && cy >= r.top - 75 && cy <= r.bottom + 40;
+  };
+
+  // Autonomous personality loop cycling through walk, sit, sleep, laptop, juice, and icon-chilling
   useEffect(() => {
     const pickNextHabit = () => {
-      if (draggingRef.current) return;
+      if (draggingRef.current || nearTrash) return;
       const r = Math.random();
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      if (r < 0.42) {
+
+      if (r < 0.34) {
+        // Walk to a desktop icon & stand, lean, or sleep on/beside it!
+        const icons = Array.from(document.querySelectorAll<HTMLElement>('[data-icon-label]'));
+        if (icons.length > 0) {
+          const chosen = icons[Math.floor(Math.random() * icons.length)];
+          const rect = chosen.getBoundingClientRect();
+          const label = chosen.dataset.iconLabel || 'icon';
+          const arriveChoices: CatHabit[] = ['sit', 'lean', 'sleep'];
+          const arriveHabit = arriveChoices[Math.floor(Math.random() * arriveChoices.length)];
+          const nx = Math.max(16, Math.min(vw - 92, rect.left + rect.width / 2 - 40));
+          const ny = Math.max(44, Math.min(vh - 140, rect.top - 18));
+          targetRef.current = { x: nx, y: ny, iconLabel: label, arriveHabit };
+          setDir(nx >= posRef.current.x ? 1 : -1);
+          setHabit('walk');
+          return;
+        }
+      }
+
+      if (r < 0.56) {
         const nx = 44 + Math.random() * Math.max(120, vw - 145);
         const ny = Math.max(84, vh - 220 + Math.random() * 80);
         targetRef.current = { x: nx, y: ny };
         setDir(nx >= posRef.current.x ? 1 : -1);
         setHabit('walk');
-      } else if (r < 0.58) {
+      } else if (r < 0.68) {
         setHabit('sit');
         if (Math.random() < 0.65) showBubble(nextReaction('sit', HABIT_REACTIONS.sit));
-      } else if (r < 0.74) {
+      } else if (r < 0.8) {
         setHabit('laptop');
         showBubble(nextReaction('laptop', HABIT_REACTIONS.laptop));
-      } else if (r < 0.88) {
+      } else if (r < 0.9) {
         setHabit('juice');
         showBubble(nextReaction('juice', HABIT_REACTIONS.juice));
       } else {
@@ -125,7 +163,7 @@ export function DesktopCatBuddy({
 
     const id = window.setInterval(pickNextHabit, 4500);
     return () => clearInterval(id);
-  }, []);
+  }, [nearTrash]);
 
   // Smooth walking & typing/sipping animation loop
   useEffect(() => {
@@ -143,7 +181,18 @@ export function DesktopCatBuddy({
         const dy = tgt.y - cur.y;
         const dist = Math.hypot(dx, dy);
         if (dist < 6) {
-          setHabit('sit');
+          const nextH = tgt.arriveHabit ?? 'sit';
+          setHabit(nextH);
+          if (tgt.iconLabel) {
+            const msg =
+              nextH === 'sleep'
+                ? `*naps on ${tgt.iconLabel}* Zzz...`
+                : nextH === 'lean'
+                  ? `*leans on ${tgt.iconLabel}*`
+                  : `chilling at ${tgt.iconLabel}~`;
+            showBubble(msg, 2600);
+          }
+          targetRef.current = { x: tgt.x, y: tgt.y };
         } else {
           const speed = 56;
           setDir(dx >= 0 ? 1 : -1);
@@ -213,18 +262,34 @@ export function DesktopCatBuddy({
         showBubble(nextReaction('drag', DRAG_REACTIONS), 1800);
       }
       if (moved) {
-        setPos({
-          x: Math.max(12, Math.min(window.innerWidth - 90, origX + dx)),
-          y: Math.max(40, Math.min(window.innerHeight - 130, origY + dy)),
+        const nx = Math.max(12, Math.min(window.innerWidth - 90, origX + dx));
+        const ny = Math.max(40, Math.min(window.innerHeight - 130, origY + dy));
+        setPos({ x: nx, y: ny });
+        const trashClose = isPointNearTrash(ev.clientX, ev.clientY);
+        setNearTrash((prev) => {
+          if (trashClose && !prev) {
+            showBubble(nextReaction('trash', TRASH_PANIC_LINES), 2400);
+          }
+          return trashClose;
         });
       }
     };
 
-    const onUp = () => {
+    const onUp = (ev: PointerEvent) => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       if (moved) {
         setDragging(false);
+        if (isPointNearTrash(ev.clientX, ev.clientY)) {
+          if (!muted) soundFx.playTrashRefuse();
+          setNearTrash(false);
+          const safeX = Math.max(80, posRef.current.x - 140);
+          const safeY = Math.max(100, window.innerHeight - 210);
+          targetRef.current = { x: safeX, y: safeY };
+          setDir(-1);
+          setHabit('walk');
+          showBubble("nooo don't leave me here!!", 2600);
+        }
       } else {
         triggerPet();
         setShowActions((v) => !v);
@@ -246,7 +311,7 @@ export function DesktopCatBuddy({
         : bassActive
           ? Math.abs(Math.sin(stepPhase)) * -4
           : 0;
-  const bodyRotate = petAnim === 'wiggle' ? 6 : 0;
+  const bodyRotate = nearTrash ? -6 : habit === 'lean' ? -10 : petAnim === 'wiggle' ? 6 : 0;
   const bodyScaleX = petAnim === 'stretch' ? 1.12 : 1;
 
   return (
@@ -318,6 +383,7 @@ export function DesktopCatBuddy({
             [
               ['walk', 'Walk'],
               ['sit', 'Sit'],
+              ['lean', 'Lean'],
               ['sleep', 'Nap'],
               ['laptop', 'Code'],
               ['juice', 'Juice'],
