@@ -21,7 +21,7 @@ interface MobilePhoneHomeProps {
   renderIcon: (kind: string, thumb?: string) => React.ReactNode;
 }
 
-const DEFAULT_PAGE_1: MobileAppShortcut[] = [
+const DEFAULT_PAGE_1: (MobileAppShortcut | null)[] = [
   { id: 'cv', label: 'CV 2026', kind: 'doc-red' },
   { id: 'readme', label: 'About_me.md', kind: 'doc-blue' },
   { id: 'frugal', label: 'Research', kind: 'folder' },
@@ -30,9 +30,11 @@ const DEFAULT_PAGE_1: MobileAppShortcut[] = [
   { id: 'github', label: 'GitHub', kind: 'github' },
   { id: 'bmo', label: 'BMO.app', kind: 'bmo' },
   { id: 'romanticists', label: '21st Rom.', kind: 'romanticists' },
+  null, null, null, null,
+  null, null, null, null,
 ];
 
-const DEFAULT_PAGE_2: MobileAppShortcut[] = [
+const DEFAULT_PAGE_2: (MobileAppShortcut | null)[] = [
   { id: 'survivors', label: 'Survivors', kind: 'survivors' },
   { id: 'poems', label: 'Poems.txt', kind: 'doc-yellow' },
   { id: 'photos', label: 'Photos', kind: 'photo', thumb: '/assets/photo-band-show.png' },
@@ -41,12 +43,13 @@ const DEFAULT_PAGE_2: MobileAppShortcut[] = [
   { id: 'french', label: 'Club Lumière', kind: 'folder' },
   { id: 'calendar', label: 'Calendar', kind: 'calendar' },
   { id: 'trash', label: 'Trash', kind: 'smiley' },
+  null, null, null, null,
 ];
 
-const MOBILE_PAGES_STORAGE_KEY = 'umi_os_mobile_pages_v1';
+const MOBILE_PAGES_STORAGE_KEY = 'umi_os_mobile_pages_v2';
 const FOLDER_IDS = new Set(['frugal', 'projects', 'french']);
 
-function loadMobilePages(): [MobileAppShortcut[], MobileAppShortcut[]] {
+function loadMobilePages(): [(MobileAppShortcut | null)[], (MobileAppShortcut | null)[]] {
   try {
     const raw = localStorage.getItem(MOBILE_PAGES_STORAGE_KEY);
     if (!raw) return [DEFAULT_PAGE_1, DEFAULT_PAGE_2];
@@ -71,21 +74,27 @@ export function MobilePhoneHome({
 }: MobilePhoneHomeProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(0);
-  const [pages, setPages] = useState<[MobileAppShortcut[], MobileAppShortcut[]]>(loadMobilePages);
+  const [pages, setPages] = useState<[(MobileAppShortcut | null)[], (MobileAppShortcut | null)[]]>(loadMobilePages);
 
   // Long-press drag-and-drop state
   const [dragging, setDragging] = useState<{
     item: MobileAppShortcut;
     fromPage: number;
+    fromSlot: number;
     x: number;
     y: number;
   } | null>(null);
-  const [hoverTargetId, setHoverTargetId] = useState<string | null>(null);
+  const [hoverSlotKey, setHoverSlotKey] = useState<string | null>(null);
 
-  const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const slotRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const edgeFlipTimerRef = useRef<number | null>(null);
+  const currentPageRef = useRef(page);
+  currentPageRef.current = page;
+
   const dragCtxRef = useRef<{
     item: MobileAppShortcut;
     fromPage: number;
+    fromSlot: number;
     pointerId: number;
     startX: number;
     startY: number;
@@ -93,7 +102,7 @@ export function MobilePhoneHome({
     timer: number | null;
   } | null>(null);
 
-  const savePages = (next: [MobileAppShortcut[], MobileAppShortcut[]]) => {
+  const savePages = (next: [(MobileAppShortcut | null)[], (MobileAppShortcut | null)[]]) => {
     setPages(next);
     try {
       localStorage.setItem(MOBILE_PAGES_STORAGE_KEY, JSON.stringify(next));
@@ -122,12 +131,13 @@ export function MobilePhoneHome({
     else onOpenApp(id);
   };
 
-  const findDropTarget = (clientX: number, clientY: number, excludeId: string): string | null => {
-    for (const [id, el] of Object.entries(itemRefs.current)) {
-      if (!el || id === excludeId) continue;
+  const findDropSlot = (clientX: number, clientY: number, activePage: number): string | null => {
+    const prefix = `${activePage}-`;
+    for (const [key, el] of Object.entries(slotRefs.current)) {
+      if (!el || !key.startsWith(prefix)) continue;
       const r = el.getBoundingClientRect();
       if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
-        return id;
+        return key;
       }
     }
     return null;
@@ -136,6 +146,7 @@ export function MobilePhoneHome({
   const handleIconPointerDown = (
     item: MobileAppShortcut,
     pageIdx: number,
+    slotIdx: number,
     e: React.PointerEvent<HTMLButtonElement>
   ) => {
     const pointerId = e.pointerId;
@@ -149,15 +160,16 @@ export function MobilePhoneHome({
       try {
         targetEl.setPointerCapture(pointerId);
       } catch {
-        // ignore if pointer already released
+        // ignore
       }
       soundFx.playClick(640);
-      setDragging({ item, fromPage: pageIdx, x: startX, y: startY });
+      setDragging({ item, fromPage: pageIdx, fromSlot: slotIdx, x: startX, y: startY });
     }, 180);
 
     dragCtxRef.current = {
       item,
       fromPage: pageIdx,
+      fromSlot: slotIdx,
       pointerId,
       startX,
       startY,
@@ -170,6 +182,7 @@ export function MobilePhoneHome({
       if (!ctx || ev.pointerId !== pointerId) return;
       const dx = ev.clientX - ctx.startX;
       const dy = ev.clientY - ctx.startY;
+
       if (!ctx.active) {
         if (Math.hypot(dx, dy) > 12) {
           if (ctx.timer) clearTimeout(ctx.timer);
@@ -179,15 +192,38 @@ export function MobilePhoneHome({
           window.removeEventListener('pointerup', onUp);
           window.removeEventListener('pointercancel', onUp);
           if (Math.abs(dx) > Math.abs(dy)) {
-            if (dx < -24 && page === 0) goToPage(1);
-            else if (dx > 24 && page === 1) goToPage(0);
+            if (dx < -24 && currentPageRef.current === 0) goToPage(1);
+            else if (dx > 24 && currentPageRef.current === 1) goToPage(0);
           }
         }
         return;
       }
+
       ev.preventDefault();
-      setDragging({ item: ctx.item, fromPage: ctx.fromPage, x: ev.clientX, y: ev.clientY });
-      setHoverTargetId(findDropTarget(ev.clientX, ev.clientY, ctx.item.id));
+      setDragging({ item: ctx.item, fromPage: ctx.fromPage, fromSlot: ctx.fromSlot, x: ev.clientX, y: ev.clientY });
+
+      // Edge-flip between Page 1 & Page 2 while dragging
+      const vw = window.innerWidth;
+      if (ev.clientX > vw - 28 && currentPageRef.current === 0) {
+        if (edgeFlipTimerRef.current === null) {
+          edgeFlipTimerRef.current = window.setTimeout(() => {
+            goToPage(1);
+            edgeFlipTimerRef.current = null;
+          }, 320);
+        }
+      } else if (ev.clientX < 28 && currentPageRef.current === 1) {
+        if (edgeFlipTimerRef.current === null) {
+          edgeFlipTimerRef.current = window.setTimeout(() => {
+            goToPage(0);
+            edgeFlipTimerRef.current = null;
+          }, 320);
+        }
+      } else if (edgeFlipTimerRef.current !== null) {
+        clearTimeout(edgeFlipTimerRef.current);
+        edgeFlipTimerRef.current = null;
+      }
+
+      setHoverSlotKey(findDropSlot(ev.clientX, ev.clientY, currentPageRef.current));
     };
 
     const onUp = (ev: PointerEvent) => {
@@ -195,6 +231,10 @@ export function MobilePhoneHome({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
+      if (edgeFlipTimerRef.current !== null) {
+        clearTimeout(edgeFlipTimerRef.current);
+        edgeFlipTimerRef.current = null;
+      }
       if (!ctx) return;
       if (ctx.timer) clearTimeout(ctx.timer);
       try {
@@ -213,36 +253,39 @@ export function MobilePhoneHome({
         return;
       }
 
-      const targetId = findDropTarget(ev.clientX, ev.clientY, ctx.item.id);
+      const dropKey = findDropSlot(ev.clientX, ev.clientY, currentPageRef.current);
       dragCtxRef.current = null;
       setDragging(null);
-      setHoverTargetId(null);
+      setHoverSlotKey(null);
 
-      if (!targetId) return;
+      if (!dropKey) return;
+      const [dstPageStr, dstSlotStr] = dropKey.split('-');
+      const dstPageIdx = Number(dstPageStr);
+      const dstSlotIdx = Number(dstSlotStr);
+      if (dstPageIdx === ctx.fromPage && dstSlotIdx === ctx.fromSlot) return;
 
-      if (targetId === 'trash' && onMoveToTrash && ctx.item.id !== 'trash') {
-        onMoveToTrash(ctx.item.id);
-        return;
+      const targetItem = pages[dstPageIdx][dstSlotIdx];
+      if (targetItem && !hiddenIds.includes(targetItem.id)) {
+        if (targetItem.id === 'trash' && onMoveToTrash && ctx.item.id !== 'trash') {
+          onMoveToTrash(ctx.item.id);
+          return;
+        }
+        if (FOLDER_IDS.has(targetItem.id) && onMoveToFolder && !FOLDER_IDS.has(ctx.item.id)) {
+          onMoveToFolder(ctx.item.id, targetItem.id);
+          return;
+        }
       }
 
-      if (FOLDER_IDS.has(targetId) && onMoveToFolder && !FOLDER_IDS.has(ctx.item.id)) {
-        onMoveToFolder(ctx.item.id, targetId);
-        return;
-      }
-
-      // Swap / reorder items across or within the 2 pages
-      const next: [MobileAppShortcut[], MobileAppShortcut[]] = [[...pages[0]], [...pages[1]]];
-      const srcPage = next[ctx.fromPage];
-      const srcIdx = srcPage.findIndex((x) => x.id === ctx.item.id);
-      const dstPageIdx = next[0].findIndex((x) => x.id === targetId) !== -1 ? 0 : 1;
-      const dstIdx = next[dstPageIdx].findIndex((x) => x.id === targetId);
-      if (srcIdx !== -1 && dstIdx !== -1) {
-        const temp = next[dstPageIdx][dstIdx];
-        next[dstPageIdx][dstIdx] = srcPage[srcIdx];
-        next[ctx.fromPage][srcIdx] = temp;
-        soundFx.playClick(580);
-        savePages(next);
-      }
+      // Move into empty slot OR swap with occupied slot
+      const next: [(MobileAppShortcut | null)[], (MobileAppShortcut | null)[]] = [
+        [...pages[0]],
+        [...pages[1]],
+      ];
+      const moving = next[ctx.fromPage][ctx.fromSlot];
+      next[ctx.fromPage][ctx.fromSlot] = next[dstPageIdx][dstSlotIdx];
+      next[dstPageIdx][dstSlotIdx] = moving;
+      soundFx.playClick(580);
+      savePages(next);
     };
 
     window.addEventListener('pointermove', onMove, { passive: false });
@@ -250,41 +293,55 @@ export function MobilePhoneHome({
     window.addEventListener('pointercancel', onUp);
   };
 
-  const renderGrid = (items: MobileAppShortcut[], pageIdx: number) => (
+  const renderGrid = (slots: (MobileAppShortcut | null)[], pageIdx: number) => (
     <div style={gridStyle}>
-      {items
-        .filter((app) => !hiddenIds.includes(app.id))
-        .map((app) => {
-          const isBeingDragged = dragging?.item.id === app.id;
-          const isDropTarget = hoverTargetId === app.id;
-          const isFolderOrTrash = FOLDER_IDS.has(app.id) || app.id === 'trash';
-          return (
-            <button
-              key={app.id}
-              ref={(el) => {
-                itemRefs.current[app.id] = el;
-              }}
-              onPointerDown={(e) => handleIconPointerDown(app, pageIdx, e)}
-              onContextMenu={(e) => e.preventDefault()}
-              style={{
-                ...appBtnStyle,
-                opacity: isBeingDragged ? 0.28 : 1,
-                background: isDropTarget
-                  ? isFolderOrTrash
-                    ? 'rgba(126, 200, 227, 0.28)'
-                    : 'rgba(255, 255, 255, 0.14)'
-                  : 'transparent',
-                border: isDropTarget ? '1px solid #7ec8e3' : '1px solid transparent',
-                borderRadius: '12px',
-                transform: isDropTarget ? 'scale(1.06)' : 'scale(1)',
-                transition: 'transform 0.14s ease, background 0.14s ease',
-              }}
-            >
-              <div style={iconSlotStyle}>{renderIcon(app.kind, app.thumb)}</div>
-              <span style={appLabelStyle}>{app.label}</span>
-            </button>
-          );
-        })}
+      {slots.map((slotItem, slotIdx) => {
+        const key = `${pageIdx}-${slotIdx}`;
+        const app = slotItem && !hiddenIds.includes(slotItem.id) ? slotItem : null;
+        const isBeingDragged = dragging?.item.id === app?.id;
+        const isDropTarget = hoverSlotKey === key && !(dragging?.fromPage === pageIdx && dragging?.fromSlot === slotIdx);
+        const isFolderOrTrash = app ? FOLDER_IDS.has(app.id) || app.id === 'trash' : false;
+
+        return (
+          <div
+            key={key}
+            ref={(el) => {
+              slotRefs.current[key] = el;
+            }}
+            style={{
+              width: '100%',
+              minHeight: '84px',
+              borderRadius: '12px',
+              background: isDropTarget
+                ? app && isFolderOrTrash
+                  ? 'rgba(126, 200, 227, 0.28)'
+                  : 'rgba(255, 255, 255, 0.12)'
+                : 'transparent',
+              border: isDropTarget
+                ? '1.5px dashed #7ec8e3'
+                : dragging && !app
+                  ? '1px dashed rgba(255,255,255,0.14)'
+                  : '1px solid transparent',
+              transform: isDropTarget ? 'scale(1.05)' : 'scale(1)',
+              transition: 'transform 0.14s ease, background 0.14s ease',
+            }}
+          >
+            {app && (
+              <button
+                onPointerDown={(e) => handleIconPointerDown(app, pageIdx, slotIdx, e)}
+                onContextMenu={(e) => e.preventDefault()}
+                style={{
+                  ...appBtnStyle,
+                  opacity: isBeingDragged ? 0.25 : 1,
+                }}
+              >
+                <div style={iconSlotStyle}>{renderIcon(app.kind, app.thumb)}</div>
+                <span style={appLabelStyle}>{app.label}</span>
+              </button>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 
@@ -311,7 +368,7 @@ export function MobilePhoneHome({
           WebkitOverflowScrolling: 'touch',
         }}
       >
-        {/* PAGE 1: Clock Widget + Priority Apps */}
+        {/* PAGE 1: Clock Widget + 4x4 Grid */}
         <section style={slideStyle}>
           <div style={glassCardStyle}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#cfe0f5', fontFamily: '"JetBrains Mono", monospace' }}>
@@ -327,7 +384,7 @@ export function MobilePhoneHome({
           {renderGrid(pages[0], 0)}
         </section>
 
-        {/* PAGE 2: Music Player Widget + Media, Games, Folders & Trash */}
+        {/* PAGE 2: Music Player Widget + 4x3 Grid */}
         <section style={slideStyle}>
           <div style={{ display: 'flex', justifyContent: 'center' }}>
             <IPodApp compact />
@@ -381,7 +438,7 @@ export function MobilePhoneHome({
           ))}
         </div>
         <span style={{ fontSize: '9.5px', color: 'rgba(255,255,255,0.55)', fontFamily: '"JetBrains Mono", monospace' }}>
-          Hold &amp; drag icons to arrange or move into folders
+          Hold &amp; drag icons anywhere on the grid or into folders
         </span>
       </div>
     </div>
@@ -414,7 +471,7 @@ const glassCardStyle: React.CSSProperties = {
 const gridStyle: React.CSSProperties = {
   display: 'grid',
   gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-  gap: '12px 6px',
+  gap: '10px 6px',
   alignItems: 'start',
 };
 
@@ -422,6 +479,8 @@ const appBtnStyle: React.CSSProperties = {
   width: '100%',
   minHeight: '84px',
   padding: '6px 4px',
+  background: 'transparent',
+  border: 'none',
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
