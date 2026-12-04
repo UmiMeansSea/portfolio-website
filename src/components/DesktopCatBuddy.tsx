@@ -1,17 +1,46 @@
 import { useEffect, useRef, useState } from 'react';
 import { soundFx } from '../utils/soundFx';
 
-type CatHabit = 'walk' | 'idle' | 'nap' | 'happy' | 'curious';
+type CatHabit = 'walk' | 'sit' | 'sleep' | 'laptop' | 'juice' | 'happy';
 
-const CAT_QUIPS = [
-  'meow~',
-  '*stares at your code*',
-  'pet me!',
-  'is that a bug?',
-  'nya~ ♪',
-  '100% frugal cat',
-  'moo? wait no, meow',
-  '*sniff sniff*',
+const HABIT_REACTIONS: Record<Exclude<CatHabit, 'happy'>, string[]> = {
+  walk: [
+    'off to patrol the desktop!',
+    '*pat pat pat* checking icons...',
+    'walking my daily 10,000 pixels~',
+  ],
+  sit: [
+    '*polite cat loaf*',
+    'just sitting here judging your tabs',
+    '*swishes tail calmly*',
+  ],
+  sleep: [
+    'Zzz... dreaming of tuna',
+    '5 more minutes... *tiny snore*',
+    'power-saving sleep mode ON',
+  ],
+  laptop: [
+    'debugging your CSS... *tap tap*',
+    'training a 560KB cat-classifier',
+    '*furiously types* git push --force',
+  ],
+  juice: [
+    '*slurp* mango juice box!',
+    'hydrating for frugal AI research',
+    '*sips straw* ahh, refreshing~',
+  ],
+};
+
+const PET_REACTIONS: { text: string; soundFreq: number; anim: 'hop' | 'wiggle' | 'stretch' }[] = [
+  { text: '♥ purrr! more pets!', soundFreq: 660, anim: 'hop' },
+  { text: 'nya~! right behind the ears!', soundFreq: 780, anim: 'wiggle' },
+  { text: '*big stretch* 10/10 human', soundFreq: 560, anim: 'stretch' },
+];
+
+const DRAG_REACTIONS = [
+  'wheee! flying cat mode!',
+  'hey! put my paws back down!',
+  'do NOT drop me in Trash!!',
 ];
 
 export function DesktopCatBuddy({
@@ -23,15 +52,18 @@ export function DesktopCatBuddy({
 }) {
   const [pos, setPos] = useState(() => ({
     x: typeof window !== 'undefined' ? Math.max(80, window.innerWidth * 0.28) : 280,
-    y: typeof window !== 'undefined' ? Math.max(120, window.innerHeight - 156) : 540,
+    y: typeof window !== 'undefined' ? Math.max(120, window.innerHeight - 160) : 540,
   }));
   const [dir, setDir] = useState<1 | -1>(1);
   const [habit, setHabit] = useState<CatHabit>('walk');
   const [stepPhase, setStepPhase] = useState(0);
   const [blink, setBlink] = useState(false);
-  const [bubble, setBubble] = useState<string | null>('meow~');
+  const [bubble, setBubble] = useState<string | null>('meow~ tap me!');
   const [dragging, setDragging] = useState(false);
+  const [showActions, setShowActions] = useState(false);
+  const [petAnim, setPetAnim] = useState<'none' | 'hop' | 'wiggle' | 'stretch'>('none');
 
+  const reactionIdxRef = useRef<Record<string, number>>({});
   const targetRef = useRef<{ x: number; y: number }>({ x: 460, y: pos.y });
   const habitRef = useRef<CatHabit>(habit);
   habitRef.current = habit;
@@ -40,55 +72,62 @@ export function DesktopCatBuddy({
   const posRef = useRef(pos);
   posRef.current = pos;
 
-  const showBubble = (msg: string, ms = 2400) => {
+  const nextReaction = (key: string, pool: string[]) => {
+    const idx = (reactionIdxRef.current[key] ?? 0) % pool.length;
+    reactionIdxRef.current[key] = idx + 1;
+    return pool[idx];
+  };
+
+  const showBubble = (msg: string, ms = 2500) => {
     setBubble(msg);
     window.setTimeout(() => {
       setBubble((cur) => (cur === msg ? null : cur));
     }, ms);
   };
 
-  // Blinking habit
+  // Periodic blinking
   useEffect(() => {
     const id = window.setInterval(() => {
-      if (habitRef.current === 'nap') return;
+      if (habitRef.current === 'sleep') return;
       setBlink(true);
       window.setTimeout(() => setBlink(false), 140);
-    }, 3200);
+    }, 3100);
     return () => clearInterval(id);
   }, []);
 
-  // Habit scheduler: alternates between walking, idling, napping, and curious quips
+  // Autonomous personality loop cycling through walk, sit, sleep, laptop, juice
   useEffect(() => {
     const pickNextHabit = () => {
       if (draggingRef.current) return;
       const r = Math.random();
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      if (r < 0.56) {
-        const nx = 44 + Math.random() * Math.max(120, vw - 140);
-        const ny = Math.max(80, vh - 220 + Math.random() * 80);
+      if (r < 0.42) {
+        const nx = 44 + Math.random() * Math.max(120, vw - 145);
+        const ny = Math.max(84, vh - 220 + Math.random() * 80);
         targetRef.current = { x: nx, y: ny };
         setDir(nx >= posRef.current.x ? 1 : -1);
         setHabit('walk');
-      } else if (r < 0.76) {
-        setHabit('idle');
-        if (Math.random() < 0.55) {
-          showBubble(CAT_QUIPS[Math.floor(Math.random() * CAT_QUIPS.length)], 2200);
-        }
-      } else if (r < 0.9) {
-        setHabit('curious');
-        showBubble(CAT_QUIPS[Math.floor(Math.random() * CAT_QUIPS.length)], 2200);
+      } else if (r < 0.58) {
+        setHabit('sit');
+        if (Math.random() < 0.65) showBubble(nextReaction('sit', HABIT_REACTIONS.sit));
+      } else if (r < 0.74) {
+        setHabit('laptop');
+        showBubble(nextReaction('laptop', HABIT_REACTIONS.laptop));
+      } else if (r < 0.88) {
+        setHabit('juice');
+        showBubble(nextReaction('juice', HABIT_REACTIONS.juice));
       } else {
-        setHabit('nap');
-        showBubble('Zzz...', 3200);
+        setHabit('sleep');
+        showBubble(nextReaction('sleep', HABIT_REACTIONS.sleep), 3200);
       }
     };
 
-    const id = window.setInterval(pickNextHabit, 3800);
+    const id = window.setInterval(pickNextHabit, 4500);
     return () => clearInterval(id);
   }, []);
 
-  // Smooth walking animation loop
+  // Smooth walking & typing/sipping animation loop
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
@@ -104,17 +143,18 @@ export function DesktopCatBuddy({
         const dy = tgt.y - cur.y;
         const dist = Math.hypot(dx, dy);
         if (dist < 6) {
-          setHabit('idle');
+          setHabit('sit');
         } else {
-          const speed = 58;
-          const vx = (dx / dist) * speed * dt;
-          const vy = (dy / dist) * speed * dt;
+          const speed = 56;
           setDir(dx >= 0 ? 1 : -1);
-          setPos({ x: cur.x + vx, y: cur.y + vy });
+          setPos({ x: cur.x + (dx / dist) * speed * dt, y: cur.y + (dy / dist) * speed * dt });
           setStepPhase((p) => p + dt * 9);
         }
-      } else if (bassActive && !draggingRef.current) {
-        setStepPhase((p) => p + dt * 6);
+      } else if (
+        !draggingRef.current &&
+        (habitRef.current === 'laptop' || habitRef.current === 'juice' || bassActive)
+      ) {
+        setStepPhase((p) => p + dt * 7);
       }
 
       raf = requestAnimationFrame(loop);
@@ -124,8 +164,37 @@ export function DesktopCatBuddy({
     return () => cancelAnimationFrame(raf);
   }, [bassActive]);
 
+  const triggerHabit = (next: Exclude<CatHabit, 'happy'>) => {
+    if (!muted) soundFx.playClick(next === 'sleep' ? 420 : next === 'juice' ? 680 : 580);
+    if (next === 'walk') {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const nx = 44 + Math.random() * Math.max(120, vw - 145);
+      const ny = Math.max(84, vh - 220 + Math.random() * 80);
+      targetRef.current = { x: nx, y: ny };
+      setDir(nx >= posRef.current.x ? 1 : -1);
+    }
+    setHabit(next);
+    showBubble(nextReaction(next, HABIT_REACTIONS[next]));
+  };
+
+  const triggerPet = () => {
+    const idx = (reactionIdxRef.current['pet'] ?? 0) % PET_REACTIONS.length;
+    reactionIdxRef.current['pet'] = idx + 1;
+    const rx = PET_REACTIONS[idx];
+    if (!muted) soundFx.playMeow();
+    setHabit('happy');
+    setPetAnim(rx.anim);
+    showBubble(rx.text, 2200);
+    window.setTimeout(() => {
+      setPetAnim('none');
+      setHabit((h) => (h === 'happy' ? 'sit' : h));
+    }, 950);
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
+    if ((e.target as HTMLElement).closest('button')) return;
     e.preventDefault();
     e.stopPropagation();
     const startX = e.clientX;
@@ -140,13 +209,13 @@ export function DesktopCatBuddy({
       if (!moved && Math.hypot(dx, dy) > 6) {
         moved = true;
         setDragging(true);
-        setHabit('curious');
-        showBubble('wheee!', 1400);
+        setHabit('sit');
+        showBubble(nextReaction('drag', DRAG_REACTIONS), 1800);
       }
       if (moved) {
         setPos({
-          x: Math.max(12, Math.min(window.innerWidth - 84, origX + dx)),
-          y: Math.max(40, Math.min(window.innerHeight - 120, origY + dy)),
+          x: Math.max(12, Math.min(window.innerWidth - 90, origX + dx)),
+          y: Math.max(40, Math.min(window.innerHeight - 130, origY + dy)),
         });
       }
     };
@@ -156,15 +225,9 @@ export function DesktopCatBuddy({
       window.removeEventListener('pointerup', onUp);
       if (moved) {
         setDragging(false);
-        setHabit('idle');
       } else {
-        // Pet the cat!
-        if (!muted) soundFx.playMeow();
-        setHabit('happy');
-        showBubble('♥ purrr!', 2000);
-        window.setTimeout(() => {
-          setHabit((h) => (h === 'happy' ? 'idle' : h));
-        }, 900);
+        triggerPet();
+        setShowActions((v) => !v);
       }
     };
 
@@ -173,29 +236,37 @@ export function DesktopCatBuddy({
   };
 
   const legSwing = habit === 'walk' ? Math.sin(stepPhase) * 14 : 0;
+  const typeArm = habit === 'laptop' ? Math.sin(stepPhase * 2) * 3 : 0;
+  const sipBob = habit === 'juice' ? Math.sin(stepPhase) * 2 : 0;
   const bounceY =
-    habit === 'happy'
-      ? -6
+    petAnim === 'hop'
+      ? -8
       : habit === 'walk'
         ? Math.abs(Math.sin(stepPhase)) * -3
         : bassActive
           ? Math.abs(Math.sin(stepPhase)) * -4
           : 0;
+  const bodyRotate = petAnim === 'wiggle' ? 6 : 0;
+  const bodyScaleX = petAnim === 'stretch' ? 1.12 : 1;
 
   return (
     <div
       onPointerDown={handlePointerDown}
-      title="Toro — Desktop Cat Buddy (Click to pet, drag to move)"
+      onMouseEnter={() => setShowActions(true)}
+      onMouseLeave={() => {
+        if (!dragging) setShowActions(false);
+      }}
+      title="Desktop Cat Buddy (Click to pet & open habits, drag to move)"
       style={{
         position: 'fixed',
         left: pos.x,
         top: pos.y,
-        zIndex: dragging ? 930 : 12,
+        zIndex: dragging ? 930 : 14,
         cursor: dragging ? 'grabbing' : 'pointer',
         userSelect: 'none',
         touchAction: 'none',
-        transform: `translateY(${bounceY}px)`,
-        transition: habit === 'happy' ? 'transform 0.16s ease' : 'none',
+        transform: `translateY(${bounceY}px) rotate(${bodyRotate}deg) scaleX(${bodyScaleX})`,
+        transition: petAnim !== 'none' ? 'transform 0.16s ease' : 'none',
       }}
     >
       {/* Speech Bubble */}
@@ -206,28 +277,81 @@ export function DesktopCatBuddy({
             bottom: '100%',
             left: '50%',
             transform: 'translateX(-50%)',
-            marginBottom: '4px',
-            background: 'rgba(255, 255, 255, 0.94)',
+            marginBottom: showActions ? '32px' : '4px',
+            background: 'rgba(255, 255, 255, 0.95)',
             color: '#18181b',
             fontFamily: '"JetBrains Mono", monospace',
             fontSize: '10px',
             fontWeight: 700,
-            padding: '3px 8px',
+            padding: '3px 9px',
             borderRadius: '999px',
             whiteSpace: 'nowrap',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.28)',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
             pointerEvents: 'none',
+            transition: 'margin-bottom 0.14s ease',
           }}
         >
           {bubble}
         </div>
       )}
 
-      {/* Cute White Cat SVG (Toro-inspired) */}
+      {/* Interactive Habit Pill Bar (Each action has 3+ rotating reactions!) */}
+      {showActions && !dragging && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: '100%',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            marginBottom: '4px',
+            display: 'flex',
+            gap: '3px',
+            background: 'rgba(14, 22, 36, 0.88)',
+            backdropFilter: 'blur(10px)',
+            border: '1px solid rgba(255,255,255,0.2)',
+            borderRadius: '999px',
+            padding: '3px 5px',
+            boxShadow: '0 8px 20px rgba(0,0,0,0.45)',
+          }}
+        >
+          {(
+            [
+              ['walk', 'Walk'],
+              ['sit', 'Sit'],
+              ['sleep', 'Nap'],
+              ['laptop', 'Code'],
+              ['juice', 'Juice'],
+            ] as [Exclude<CatHabit, 'happy'>, string][]
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              onClick={(e) => {
+                e.stopPropagation();
+                triggerHabit(id);
+              }}
+              style={{
+                background: habit === id ? '#7ec8e3' : 'transparent',
+                color: habit === id ? '#0e1622' : '#e6edf6',
+                border: 'none',
+                borderRadius: '999px',
+                padding: '2px 6px',
+                fontSize: '9.5px',
+                fontWeight: 700,
+                fontFamily: '"JetBrains Mono", monospace',
+                cursor: 'pointer',
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Cute White Cat SVG with 5 Habit Poses */}
       <svg
-        width="64"
-        height="72"
-        viewBox="0 0 64 72"
+        width="82"
+        height="76"
+        viewBox="0 0 82 76"
         style={{
           display: 'block',
           transform: `scaleX(${dir})`,
@@ -237,9 +361,11 @@ export function DesktopCatBuddy({
         {/* Tail */}
         <path
           d={
-            habit === 'nap'
-              ? 'M 22 58 Q 10 60 12 52'
-              : 'M 22 55 Q 10 50 13 38'
+            habit === 'sleep'
+              ? 'M 22 60 Q 10 62 12 54'
+              : habit === 'sit' || habit === 'laptop' || habit === 'juice'
+                ? 'M 23 58 Q 10 56 14 44'
+                : 'M 22 55 Q 10 50 13 38'
           }
           stroke="#e9edf2"
           strokeWidth="4.5"
@@ -247,19 +373,28 @@ export function DesktopCatBuddy({
           fill="none"
         />
 
-        {/* Slim Body */}
-        <path
-          d="M 24 38 L 40 38 L 42 58 Q 32 61 22 58 Z"
-          fill="#f8fafc"
-          stroke="#d7dee6"
-          strokeWidth="1"
-        />
+        {/* Body */}
+        {habit === 'sleep' ? (
+          <ellipse cx="34" cy="56" rx="16" ry="10" fill="#f8fafc" stroke="#d7dee6" strokeWidth="1" />
+        ) : (
+          <path
+            d="M 24 38 L 40 38 L 42 58 Q 32 61 22 58 Z"
+            fill="#f8fafc"
+            stroke="#d7dee6"
+            strokeWidth="1"
+          />
+        )}
 
-        {/* Legs */}
-        {habit === 'nap' ? (
+        {/* Legs (Walk vs Sit vs Sleep) */}
+        {habit === 'sleep' ? (
           <>
-            <ellipse cx="26" cy="60" rx="5" ry="3" fill="#f8fafc" />
-            <ellipse cx="38" cy="60" rx="5" ry="3" fill="#f8fafc" />
+            <ellipse cx="24" cy="63" rx="4.5" ry="2.5" fill="#f1f5f9" />
+            <ellipse cx="42" cy="63" rx="4.5" ry="2.5" fill="#f1f5f9" />
+          </>
+        ) : habit === 'sit' || habit === 'laptop' || habit === 'juice' ? (
+          <>
+            <ellipse cx="26" cy="60" rx="5.5" ry="3.5" fill="#f8fafc" stroke="#d7dee6" strokeWidth="0.8" />
+            <ellipse cx="38" cy="60" rx="5.5" ry="3.5" fill="#f8fafc" stroke="#d7dee6" strokeWidth="0.8" />
           </>
         ) : (
           <>
@@ -287,26 +422,48 @@ export function DesktopCatBuddy({
         )}
 
         {/* Arms */}
-        <line
-          x1="24"
-          y1="40"
-          x2={habit === 'happy' ? '14' : '17'}
-          y2={habit === 'happy' ? '30' : '51'}
-          stroke="#f1f5f9"
-          strokeWidth="4"
-          strokeLinecap="round"
-          transform={`rotate(${-legSwing * 0.7} 24 40)`}
-        />
-        <line
-          x1="40"
-          y1="40"
-          x2={habit === 'happy' ? '50' : '47'}
-          y2={habit === 'happy' ? '30' : '51'}
-          stroke="#f1f5f9"
-          strokeWidth="4"
-          strokeLinecap="round"
-          transform={`rotate(${legSwing * 0.7} 40 40)`}
-        />
+        {habit !== 'sleep' && (
+          <>
+            <line
+              x1="24"
+              y1="40"
+              x2={habit === 'happy' ? '14' : habit === 'laptop' ? '34' : '17'}
+              y2={habit === 'happy' ? '30' : habit === 'laptop' ? `${52 + typeArm}` : '51'}
+              stroke="#f1f5f9"
+              strokeWidth="4"
+              strokeLinecap="round"
+              transform={`rotate(${-legSwing * 0.7} 24 40)`}
+            />
+            <line
+              x1="40"
+              y1="40"
+              x2={habit === 'happy' ? '50' : habit === 'laptop' ? '48' : habit === 'juice' ? '52' : '47'}
+              y2={habit === 'happy' ? '30' : habit === 'laptop' ? `${52 - typeArm}` : habit === 'juice' ? `${44 + sipBob}` : '51'}
+              stroke="#f1f5f9"
+              strokeWidth="4"
+              strokeLinecap="round"
+              transform={`rotate(${legSwing * 0.7} 40 40)`}
+            />
+          </>
+        )}
+
+        {/* Mini Glowing Laptop Prop */}
+        {habit === 'laptop' && (
+          <g>
+            <polygon points="44,58 66,58 70,42 48,42" fill="#334155" stroke="#94a3b8" strokeWidth="1" />
+            <polygon points="49,44 68,44 65,56 46,56" fill="#38bdf8" opacity="0.85" />
+            <rect x="38" y="58" width="28" height="3" rx="1" fill="#475569" />
+          </g>
+        )}
+
+        {/* Cute Juice Box Prop */}
+        {habit === 'juice' && (
+          <g transform={`translate(0, ${sipBob})`}>
+            <rect x="49" y="39" width="11" height="15" rx="2" fill="#fb923c" stroke="#fff" strokeWidth="0.9" />
+            <rect x="49" y="44" width="11" height="5" fill="#fde047" />
+            <path d="M 54 39 L 52 33 L 41 33" stroke="#f8fafc" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+          </g>
+        )}
 
         {/* Pointed Ears */}
         <polygon points="16,18 20,3 29,15" fill="#f8fafc" stroke="#dce2ea" strokeWidth="0.8" />
@@ -326,8 +483,8 @@ export function DesktopCatBuddy({
         <line x1="18" y1="21.5" x2="26" y2="21.5" stroke="#18181b" strokeWidth="1.9" strokeLinecap="round" />
         <line x1="38" y1="21.5" x2="46" y2="21.5" stroke="#18181b" strokeWidth="1.9" strokeLinecap="round" />
 
-        {/* Eyes (Blinking / Napping / Open) */}
-        {habit === 'nap' || blink ? (
+        {/* Eyes */}
+        {habit === 'sleep' || blink ? (
           <>
             <path d="M 19 26 Q 22 28.5 25 26" stroke="#18181b" strokeWidth="1.8" fill="none" strokeLinecap="round" />
             <path d="M 39 26 Q 42 28.5 45 26" stroke="#18181b" strokeWidth="1.8" fill="none" strokeLinecap="round" />
