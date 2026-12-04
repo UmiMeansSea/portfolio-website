@@ -3,6 +3,16 @@ class OSSoundFX {
   private grooveRunning = false;
   private grooveTimer: number | null = null;
   private step = 0;
+  private drumsRunning = false;
+  private drumTimer: number | null = null;
+  private drumStep = 0;
+  private lastPulseAt = 0;
+
+  getPulseLevel(): number {
+    const dt = performance.now() - this.lastPulseAt;
+    if (dt < 0 || dt > 380) return 0;
+    return 1 - dt / 380;
+  }
 
   private ensure(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -116,6 +126,7 @@ class OSSoundFX {
   playBassNote(freq: number) {
     const ctx = this.ensure();
     if (!ctx) return;
+    this.lastPulseAt = performance.now();
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const filter = ctx.createBiquadFilter();
@@ -157,6 +168,75 @@ class OSSoundFX {
     if (this.grooveTimer !== null) {
       clearTimeout(this.grooveTimer);
       this.grooveTimer = null;
+    }
+    this.stopDrums();
+  }
+
+  playDrum(kind: 'kick' | 'snare' | 'hat') {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    if (kind === 'kick') {
+      this.lastPulseAt = performance.now();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(140, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.17);
+      return;
+    }
+
+    const dur = kind === 'snare' ? 0.12 : 0.045;
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, kind === 'snare' ? 1.4 : 2.2);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = kind === 'snare' ? 'bandpass' : 'highpass';
+    filter.frequency.setValueAtTime(kind === 'snare' ? 1800 : 6500, now);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(kind === 'snare' ? 0.15 : 0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+  }
+
+  toggleDrums(): boolean {
+    if (this.drumsRunning) {
+      this.stopDrums();
+      return false;
+    }
+    this.drumsRunning = true;
+    this.drumStep = 0;
+    const tick = () => {
+      if (!this.drumsRunning) return;
+      const s = this.drumStep % 8;
+      if (s === 0 || s === 3 || s === 4) this.playDrum('kick');
+      if (s === 2 || s === 6) this.playDrum('snare');
+      this.playDrum('hat');
+      this.drumStep++;
+      this.drumTimer = window.setTimeout(tick, 190);
+    };
+    tick();
+    return true;
+  }
+
+  stopDrums() {
+    this.drumsRunning = false;
+    if (this.drumTimer !== null) {
+      clearTimeout(this.drumTimer);
+      this.drumTimer = null;
     }
   }
 }

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { CloudLightning, Compass, Volume2, VolumeX } from 'lucide-react';
+import { CloudLightning, Compass, Monitor, Search, Volume2, VolumeX } from 'lucide-react';
 import { DesktopScene3D, WallpaperConfig } from './components/DesktopScene3D';
 import { ClapperboardIcon } from './components/ClapperboardIcon';
+import { BootSplash } from './components/BootSplash';
+import { TerminalApp } from './components/TerminalApp';
 import { OSWindow } from './components/OSWindow';
 import {
   BassRigApp,
@@ -26,7 +28,7 @@ import { BinarySurvivorsApp } from './components/BinarySurvivorsApp';
 import { BrowserApp, BrowserTabId } from './components/BrowserApp';
 import { RomanticistsApp } from './components/RomanticistsApp';
 import { MobilePhoneHome } from './components/MobilePhoneHome';
-import { AppId } from './data/osData';
+import { AppId, PROJECTS_DATA } from './data/osData';
 import { soundFx } from './utils/soundFx';
 
 interface WindowState {
@@ -52,11 +54,12 @@ const APP_CONFIG: Record<AppId, { title: string; width: number; height: number }
   poems: { title: 'Poems.txt', width: 470, height: 410 },
   photos: { title: 'Camera_Roll', width: 540, height: 450 },
   camcorder: { title: 'Videos', width: 640, height: 470 },
-  bass: { title: 'Bass_Rig.app', width: 440, height: 300 },
+  bass: { title: 'Bass_Rig.app', width: 520, height: 390 },
   french: { title: 'Club Lumière', width: 540, height: 460 },
   calendar: { title: 'Calendar', width: 410, height: 510 },
   browser: { title: 'Browser — Project Demos', width: 700, height: 520 },
   romanticists: { title: 'The 21st Romanticists', width: 375, height: 615 },
+  terminal: { title: 'umi_term.exe', width: 560, height: 400 },
   wallpaper: { title: 'Wallpaper Settings', width: 540, height: 470 },
   trash: { title: 'Trash', width: 480, height: 460 },
 };
@@ -68,7 +71,7 @@ const SCATTERED_SHORTCUTS: {
   label: string;
   leftPct: number;
   topPct: number;
-  kind: 'folder' | 'doc-red' | 'doc-blue' | 'doc-yellow' | 'photo' | 'video' | 'cloud' | 'smiley' | 'github' | 'bmo' | 'survivors' | 'browser' | 'romanticists';
+  kind: 'folder' | 'doc-red' | 'doc-blue' | 'doc-yellow' | 'photo' | 'video' | 'cloud' | 'smiley' | 'github' | 'bmo' | 'survivors' | 'browser' | 'romanticists' | 'terminal';
   thumb?: string;
 }[] = [
   { id: 'frugal', label: 'research papers', leftPct: 0.16, topPct: 0.14, kind: 'folder' },
@@ -84,6 +87,7 @@ const SCATTERED_SHORTCUTS: {
   { id: 'romanticists', label: '21st Romanticists', leftPct: 0.38, topPct: 0.66, kind: 'romanticists' },
   { id: 'bmo', label: 'BMO.app', leftPct: 0.64, topPct: 0.56, kind: 'bmo' },
   { id: 'survivors', label: 'BINARY_SURVIVORS.exe', leftPct: 0.44, topPct: 0.52, kind: 'survivors' },
+  { id: 'terminal', label: 'umi_term.exe', leftPct: 0.72, topPct: 0.44, kind: 'terminal' },
   { id: 'github', label: 'GitHub\nUmiMeansSea', leftPct: 0.66, topPct: 0.22, kind: 'github' },
   { id: 'trash', label: 'Totally not a virus.\nTrust me... i am an angel', leftPct: 0.72, topPct: 0.66, kind: 'smiley' },
 ];
@@ -114,6 +118,29 @@ const WIDGET_STORAGE_KEY = 'aniket_os_widget_tiles_v2';
 const WALLPAPER_STORAGE_KEY = 'aniket_os_wallpaper_v1';
 const CUSTOM_ITEMS_STORAGE_KEY = 'aniket_os_custom_items_v1';
 const FOLDER_MAP_STORAGE_KEY = 'aniket_os_folder_map_v1';
+const STICKY_STORAGE_KEY = 'umi_os_sticky_notes_v1';
+const CRT_STORAGE_KEY = 'umi_os_crt_v1';
+
+interface StickyNote {
+  id: string;
+  x: number;
+  y: number;
+  color: string;
+  text: string;
+}
+
+const STICKY_COLORS = ['#fef08a', '#fbcfe8', '#bbf7d0', '#bae6fd'];
+
+function loadStickyNotes(): StickyNote[] {
+  try {
+    const raw = localStorage.getItem(STICKY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 interface CustomDesktopItem {
   id: string;
@@ -409,7 +436,24 @@ export function App() {
   const trashRef = useRef<HTMLDivElement>(null);
   const folderRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; tile: TileCoord } | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; tile: TileCoord; clientX: number; clientY: number } | null>(null);
+  const [showBoot, setShowBoot] = useState(() => {
+    try {
+      return !sessionStorage.getItem('umi_os_booted');
+    } catch {
+      return false;
+    }
+  });
+  const [crtMode, setCrtMode] = useState(() => {
+    try {
+      return localStorage.getItem(CRT_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [spotlightOpen, setSpotlightOpen] = useState(false);
+  const [spotlightQuery, setSpotlightQuery] = useState('');
+  const [stickyNotes, setStickyNotes] = useState<StickyNote[]>(loadStickyNotes);
 
   const [topZ, setTopZ] = useState(11);
   const [focusedId, setFocusedId] = useState<string>('readme');
@@ -919,14 +963,62 @@ export function App() {
   const handleDesktopContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     if (isMobile) return;
     const target = e.target as HTMLElement;
-    if (target.closest('.os-window, header, footer')) return;
+    if (target.closest('.os-window, .umi-sticky, header, footer')) return;
     e.preventDefault();
     const menuW = 195;
-    const menuH = 190;
+    const menuH = 225;
     const x = Math.min(e.clientX, window.innerWidth - menuW - 8);
     const y = Math.min(e.clientY, window.innerHeight - menuH - 8);
     const tile = pxToTile(e.clientX - CELL_W / 2, e.clientY - CELL_H / 2, 1, 1);
-    setContextMenu({ x, y, tile });
+    setContextMenu({ x, y, tile, clientX: e.clientX, clientY: e.clientY });
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSpotlightOpen((v) => !v);
+        setSpotlightQuery('');
+      } else if (e.key === 'Escape' && spotlightOpen) {
+        setSpotlightOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [spotlightOpen]);
+
+  const toggleCrtMode = () => {
+    setCrtMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(CRT_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      showToast(next ? 'CRT Scanlines ON' : 'CRT Scanlines OFF');
+      return next;
+    });
+  };
+
+  const saveStickies = (next: StickyNote[]) => {
+    setStickyNotes(next);
+    try {
+      localStorage.setItem(STICKY_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
+  const addStickyNote = (x?: number, y?: number) => {
+    soundFx.playClick(640);
+    const note: StickyNote = {
+      id: `sticky_${Date.now()}`,
+      x: Math.min(window.innerWidth - 210, Math.max(24, x ?? 260)),
+      y: Math.min(window.innerHeight - 200, Math.max(48, y ?? 120)),
+      color: STICKY_COLORS[stickyNotes.length % STICKY_COLORS.length],
+      text: '',
+    };
+    saveStickies([...stickyNotes, note]);
   };
 
   return (
@@ -999,7 +1091,48 @@ export function App() {
           )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12px' }}>
+          <button
+            onClick={() => {
+              soundFx.playClick(580);
+              setSpotlightOpen(true);
+              setSpotlightQuery('');
+            }}
+            title="Spotlight Search (Ctrl/Cmd + K)"
+            style={{
+              background: 'rgba(255,255,255,0.1)',
+              border: '1px solid rgba(255,255,255,0.18)',
+              borderRadius: '999px',
+              padding: '2px 8px',
+              color: '#fff',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+              fontSize: '11px',
+            }}
+          >
+            <Search size={12} />
+            {!isMobile && <span>Search</span>}
+          </button>
+          <button
+            onClick={toggleCrtMode}
+            title="Toggle CRT / Night Scanlines"
+            style={{
+              background: crtMode ? 'rgba(129, 178, 154, 0.25)' : 'none',
+              border: crtMode ? '1px solid rgba(129, 178, 154, 0.5)' : 'none',
+              borderRadius: '5px',
+              padding: '2px 5px',
+              color: crtMode ? '#a8f0c6' : '#fff',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+              fontSize: '11px',
+            }}
+          >
+            <Monitor size={13} />
+          </button>
           <button
             onClick={() => {
               const next = !muted;
@@ -1323,6 +1456,9 @@ export function App() {
               <BrowserApp initialTab={browserTarget.tab} tabNonce={browserTarget.nonce} />
             )}
             {w.id === 'romanticists' && <RomanticistsApp />}
+            {w.id === 'terminal' && (
+              <TerminalApp onOpenApp={openApp} onToggleCrt={toggleCrtMode} />
+            )}
             {w.id === 'wallpaper' && (
               <WallpaperApp wallpaper={wallpaper} onChangeWallpaper={updateWallpaper} />
             )}
@@ -1427,6 +1563,10 @@ export function App() {
             {
               label: 'New Text File (.txt)',
               action: () => createCustomItem('txt', contextMenu.tile),
+            },
+            {
+              label: 'New Sticky Note',
+              action: () => addStickyNote(contextMenu.clientX, contextMenu.clientY),
             },
             { divider: true },
             {
@@ -1679,6 +1819,251 @@ export function App() {
       </footer>
         );
       })()}
+
+      {/* Desktop Sticky Notes */}
+      {!isMobile &&
+        stickyNotes.map((note) => (
+          <div
+            key={note.id}
+            className="umi-sticky"
+            style={{
+              position: 'fixed',
+              left: note.x,
+              top: note.y,
+              width: '196px',
+              minHeight: '155px',
+              zIndex: 8,
+              background: note.color,
+              color: '#1e242b',
+              borderRadius: '8px',
+              boxShadow: '0 14px 30px rgba(0,0,0,0.35)',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              onPointerDown={(e) => {
+                if ((e.target as HTMLElement).closest('button')) return;
+                e.preventDefault();
+                const sx = e.clientX;
+                const sy = e.clientY;
+                const ox = note.x;
+                const oy = note.y;
+                const onMove = (ev: PointerEvent) => {
+                  const nx = Math.max(8, Math.min(window.innerWidth - 204, ox + (ev.clientX - sx)));
+                  const ny = Math.max(32, Math.min(window.innerHeight - 170, oy + (ev.clientY - sy)));
+                  setStickyNotes((prev) => prev.map((n) => (n.id === note.id ? { ...n, x: nx, y: ny } : n)));
+                };
+                const onUp = () => {
+                  window.removeEventListener('pointermove', onMove);
+                  window.removeEventListener('pointerup', onUp);
+                  setStickyNotes((prev) => {
+                    try {
+                      localStorage.setItem(STICKY_STORAGE_KEY, JSON.stringify(prev));
+                    } catch {
+                      // ignore
+                    }
+                    return prev;
+                  });
+                };
+                window.addEventListener('pointermove', onMove);
+                window.addEventListener('pointerup', onUp);
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '5px 8px',
+                background: 'rgba(0,0,0,0.08)',
+                cursor: 'grab',
+              }}
+            >
+              <div style={{ display: 'flex', gap: '4px' }}>
+                {STICKY_COLORS.map((col) => (
+                  <button
+                    key={col}
+                    onClick={() => saveStickies(stickyNotes.map((n) => (n.id === note.id ? { ...n, color: col } : n)))}
+                    aria-label="Sticky color"
+                    style={{
+                      width: '10px',
+                      height: '10px',
+                      borderRadius: '50%',
+                      border: note.color === col ? '1.5px solid #18181b' : '1px solid rgba(0,0,0,0.25)',
+                      background: col,
+                      padding: 0,
+                      cursor: 'pointer',
+                    }}
+                  />
+                ))}
+              </div>
+              <button
+                onClick={() => saveStickies(stickyNotes.filter((n) => n.id !== note.id))}
+                title="Delete note"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#1e242b',
+                  fontWeight: 700,
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                  lineHeight: 1,
+                }}
+              >
+                ×
+              </button>
+            </div>
+            <textarea
+              value={note.text}
+              onChange={(e) => saveStickies(stickyNotes.map((n) => (n.id === note.id ? { ...n, text: e.target.value } : n)))}
+              placeholder="Write a sticky note..."
+              style={{
+                flex: 1,
+                background: 'transparent',
+                border: 'none',
+                outline: 'none',
+                resize: 'none',
+                padding: '8px 10px',
+                fontFamily: '"Caveat", "DM Sans", cursive, sans-serif',
+                fontSize: '15px',
+                lineHeight: 1.35,
+                color: '#1e242b',
+              }}
+            />
+          </div>
+        ))}
+
+      {/* Spotlight Search Modal (Ctrl/Cmd + K) */}
+      {spotlightOpen && (
+        <div
+          onClick={() => setSpotlightOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 995,
+            background: 'rgba(6, 10, 18, 0.55)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'flex-start',
+            paddingTop: '14vh',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: 'min(480px, 92vw)',
+              background: 'rgba(18, 28, 44, 0.96)',
+              border: '1px solid rgba(255,255,255,0.22)',
+              borderRadius: '14px',
+              boxShadow: '0 24px 60px rgba(0,0,0,0.65)',
+              overflow: 'hidden',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 14px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+              <Search size={16} color="#7ec8e3" />
+              <input
+                autoFocus
+                value={spotlightQuery}
+                onChange={(e) => setSpotlightQuery(e.target.value)}
+                placeholder="Search apps, projects, terminal, actions..."
+                style={{
+                  flex: 1,
+                  background: 'transparent',
+                  border: 'none',
+                  outline: 'none',
+                  color: '#fff',
+                  fontSize: '14px',
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setSpotlightOpen(false);
+                }}
+              />
+              <span style={{ fontSize: '10.5px', color: '#7f94ab', fontFamily: '"JetBrains Mono", monospace' }}>ESC</span>
+            </div>
+            <div className="os-scroll" style={{ maxHeight: '290px', overflowY: 'auto', padding: '6px' }}>
+              {[
+                ...(Object.entries(APP_CONFIG) as [AppId, { title: string }][]).map(([id, cfg]) => ({
+                  label: cfg.title,
+                  hint: 'App',
+                  run: () => openApp(id),
+                })),
+                ...PROJECTS_DATA.map((p) => ({
+                  label: `${p.name} — ${p.subtitle}`,
+                  hint: 'Project',
+                  run: () => openApp('projects'),
+                })),
+                { label: 'New Sticky Note', hint: 'Action', run: () => addStickyNote() },
+                { label: 'Toggle CRT Scanlines', hint: 'Action', run: toggleCrtMode },
+                { label: 'Arrange Desktop Icons', hint: 'Action', run: handleArrangeIcons },
+              ]
+                .filter((item) => item.label.toLowerCase().includes(spotlightQuery.trim().toLowerCase()))
+                .slice(0, 12)
+                .map((item) => (
+                  <button
+                    key={item.label}
+                    onClick={() => {
+                      item.run();
+                      setSpotlightOpen(false);
+                    }}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '8px 10px',
+                      borderRadius: '8px',
+                      border: 'none',
+                      background: 'transparent',
+                      color: '#eef4fb',
+                      fontSize: '12.5px',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = 'rgba(126, 200, 227, 0.2)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = 'transparent';
+                    }}
+                  >
+                    <span>{item.label}</span>
+                    <span style={{ fontSize: '10.5px', color: '#8fa4ba', fontFamily: '"JetBrains Mono", monospace' }}>{item.hint}</span>
+                  </button>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Retro CRT Scanline & Night Shift Overlay */}
+      {crtMode && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 998,
+            pointerEvents: 'none',
+            background:
+              'repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.14) 0px, rgba(0, 0, 0, 0.14) 1px, transparent 1px, transparent 3px)',
+            boxShadow: 'inset 0 0 80px rgba(0, 0, 0, 0.45)',
+          }}
+        />
+      )}
+
+      {/* Skippable Retro Boot Sequence */}
+      {showBoot && (
+        <BootSplash
+          onDone={() => {
+            setShowBoot(false);
+            try {
+              sessionStorage.setItem('umi_os_booted', '1');
+            } catch {
+              // ignore
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -1746,7 +2131,7 @@ function DesktopArtIcon({
   kind,
   thumb,
 }: {
-  kind: 'folder' | 'doc-red' | 'doc-blue' | 'doc-yellow' | 'photo' | 'video' | 'cloud' | 'smiley' | 'github' | 'bmo' | 'survivors' | 'browser' | 'romanticists' | 'calendar';
+  kind: 'folder' | 'doc-red' | 'doc-blue' | 'doc-yellow' | 'photo' | 'video' | 'cloud' | 'smiley' | 'github' | 'bmo' | 'survivors' | 'browser' | 'romanticists' | 'terminal' | 'calendar';
   thumb?: string;
 }) {
   if (kind === 'calendar') {
@@ -1829,6 +2214,29 @@ function DesktopArtIcon({
     return (
       <div style={{ filter: 'drop-shadow(0 6px 14px rgba(0,0,0,0.45))' }}>
         <ClapperboardIcon size={54} />
+      </div>
+    );
+  }
+  if (kind === 'terminal') {
+    return (
+      <div
+        style={{
+          width: '54px',
+          height: '46px',
+          borderRadius: '8px',
+          background: '#0a1017',
+          border: '1.5px solid rgba(129, 178, 154, 0.7)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontFamily: '"JetBrains Mono", monospace',
+          fontWeight: 800,
+          fontSize: '15px',
+          color: '#a8f0c6',
+          boxShadow: '0 8px 18px rgba(0,0,0,0.42)',
+        }}
+      >
+        &gt;_
       </div>
     );
   }

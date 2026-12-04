@@ -689,6 +689,121 @@ function MetricBox({ label, value, sub }: { label: string; value: string; sub: s
   );
 }
 
+function OrgMapMiniSandbox() {
+  const initialNodes = [
+    { id: 'lead', label: 'Aniket · Lead', role: 'Architect', x: 165, y: 16, color: '#f2cc8f' },
+    { id: 'fe', label: 'React Flow UI', role: 'Frontend', x: 34, y: 108, color: '#7ec8e3' },
+    { id: 'be', label: 'Express + JWT', role: 'Backend', x: 175, y: 118, color: '#81b29a' },
+    { id: 'db', label: 'MongoDB Bulk', role: 'Storage', x: 315, y: 108, color: '#e5989b' },
+  ];
+  const [nodes, setNodes] = useState(initialNodes);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  const startDrag = (id: string, e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const node = nodes.find((n) => n.id === id);
+    if (!node) return;
+    const origX = node.x;
+    const origY = node.y;
+
+    const onMove = (ev: PointerEvent) => {
+      const box = boxRef.current?.getBoundingClientRect();
+      const maxX = (box?.width ?? 440) - 114;
+      const maxY = (box?.height ?? 185) - 46;
+      const nx = Math.max(8, Math.min(maxX, origX + (ev.clientX - startX)));
+      const ny = Math.max(8, Math.min(maxY, origY + (ev.clientY - startY)));
+      setNodes((prev) => prev.map((n) => (n.id === id ? { ...n, x: nx, y: ny } : n)));
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  const lead = nodes[0];
+
+  return (
+    <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(242, 204, 143, 0.25)', borderRadius: '8px', padding: '10px 12px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+        <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#f2cc8f', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+          Interactive OrgMap Sandbox (Drag Nodes)
+        </div>
+        <button
+          onClick={() => setNodes(initialNodes)}
+          style={{
+            background: 'rgba(255,255,255,0.08)',
+            border: '1px solid rgba(255,255,255,0.14)',
+            color: '#d8e3ee',
+            borderRadius: '4px',
+            padding: '2px 8px',
+            fontSize: '10.5px',
+            cursor: 'pointer',
+          }}
+        >
+          Auto-Align
+        </button>
+      </div>
+      <div
+        ref={boxRef}
+        style={{
+          position: 'relative',
+          height: '185px',
+          background: 'radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px) 0 0 / 16px 16px, #0a1017',
+          borderRadius: '6px',
+          border: '1px solid rgba(255,255,255,0.08)',
+          overflow: 'hidden',
+        }}
+      >
+        <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
+          {nodes.slice(1).map((child) => (
+            <line
+              key={child.id}
+              x1={lead.x + 54}
+              y1={lead.y + 38}
+              x2={child.x + 54}
+              y2={child.y + 4}
+              stroke="rgba(242, 204, 143, 0.45)"
+              strokeWidth="1.6"
+              strokeDasharray="4 3"
+            />
+          ))}
+        </svg>
+        {nodes.map((node) => (
+          <div
+            key={node.id}
+            onPointerDown={(e) => startDrag(node.id, e)}
+            style={{
+              position: 'absolute',
+              left: node.x,
+              top: node.y,
+              width: '108px',
+              padding: '6px 8px',
+              borderRadius: '7px',
+              background: 'rgba(17, 25, 36, 0.92)',
+              border: `1.5px solid ${node.color}`,
+              cursor: 'grab',
+              userSelect: 'none',
+              boxShadow: '0 6px 14px rgba(0,0,0,0.4)',
+            }}
+          >
+            <div style={{ fontSize: '11px', fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {node.label}
+            </div>
+            <div style={{ fontSize: '9.5px', color: node.color, fontFamily: '"JetBrains Mono", monospace' }}>
+              {node.role}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function ProjectDetailView({
   project,
   onBack,
@@ -934,6 +1049,9 @@ function ProjectDetailView({
           </div>
         )}
       </div>
+
+      {/* Interactive OrgMap Sandbox for SAMS */}
+      {project.id === 'sams' && <OrgMapMiniSandbox />}
 
       {/* What it is & About */}
       <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '8px', padding: '12px' }}>
@@ -2110,59 +2228,148 @@ export function BassRigApp({
   bassActive: boolean;
   onToggleBass: (playing: boolean) => void;
 }) {
+  const [drumsActive, setDrumsActive] = useState(false);
+  const [activeFret, setActiveFret] = useState<string | null>(null);
+
   const strings = [
-    { name: 'G2', freq: 98.0 },
-    { name: 'D2', freq: 73.42 },
-    { name: 'A1', freq: 55.0 },
-    { name: 'E1', freq: 41.2 },
+    { name: 'G2', freq: 98.0, keys: ['1', '2', '3', '4', '5'], notes: ['G', 'G#', 'A', 'A#', 'B'] },
+    { name: 'D2', freq: 73.42, keys: ['q', 'w', 'e', 'r', 't'], notes: ['D', 'D#', 'E', 'F', 'F#'] },
+    { name: 'A1', freq: 55.0, keys: ['a', 's', 'd', 'f', 'g'], notes: ['A', 'A#', 'B', 'C', 'C#'] },
+    { name: 'E1', freq: 41.2, keys: ['z', 'x', 'c', 'v', 'b'], notes: ['E', 'F', 'F#', 'G', 'G#'] },
   ];
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <div style={{ fontWeight: 700, fontSize: '15px' }}>4-String Bass Rig</div>
-          <div style={{ fontSize: '12px', color: '#9ab0c4' }}>3x KIIT Winner &amp; IIT Kharagpur Honorable Mention</div>
-        </div>
-        <button
-          onClick={() => {
-            const next = soundFx.toggleGroove();
-            onToggleBass(next);
-          }}
-          style={{
-            background: bassActive ? '#e07a5f' : '#81b29a',
-            color: '#0e1318',
-            border: 'none',
-            borderRadius: '6px',
-            padding: '7px 14px',
-            fontWeight: 700,
-            fontSize: '12px',
-            cursor: 'pointer',
-          }}
-        >
-          {bassActive ? 'Stop Groove' : 'Play Bass Groove'}
-        </button>
-      </div>
+  const pluck = (sIdx: number, fret: number) => {
+    const base = strings[sIdx].freq * 2;
+    const freq = base * Math.pow(2, fret / 12);
+    soundFx.playBassNote(freq);
+    const key = `${sIdx}-${fret}`;
+    setActiveFret(key);
+    setTimeout(() => setActiveFret((cur) => (cur === key ? null : cur)), 160);
+  };
 
-      <div style={{ background: '#181412', borderRadius: '8px', padding: '12px', border: '1px solid #3c322c', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        {strings.map((s) => (
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === 'INPUT' || (e.target as HTMLElement)?.tagName === 'TEXTAREA') return;
+      const k = e.key.toLowerCase();
+      for (let sIdx = 0; sIdx < strings.length; sIdx++) {
+        const fIdx = strings[sIdx].keys.indexOf(k);
+        if (fIdx !== -1) {
+          pluck(sIdx, fIdx);
+          return;
+        }
+      }
+      if (k === ' ') {
+        e.preventDefault();
+        soundFx.playDrum('kick');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+        <div>
+          <div style={{ fontWeight: 700, fontSize: '15px' }}>4-String Bass Jam Rig</div>
+          <div style={{ fontSize: '11.5px', color: '#9ab0c4' }}>3x KIIT Winner · Click frets or use keys 1-5 / Q-T / A-G / Z-B</div>
+        </div>
+        <div style={{ display: 'flex', gap: '6px' }}>
           <button
-            key={s.name}
-            onClick={() => soundFx.playBassNote(s.freq * 2)}
+            onClick={() => {
+              const next = soundFx.toggleDrums();
+              setDrumsActive(next);
+            }}
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              background: 'transparent',
-              border: 'none',
+              background: drumsActive ? '#f2cc8f' : 'rgba(255,255,255,0.1)',
+              color: drumsActive ? '#1b1408' : '#e6edf6',
+              border: '1px solid rgba(255,255,255,0.14)',
+              borderRadius: '6px',
+              padding: '6px 10px',
+              fontWeight: 700,
+              fontSize: '11.5px',
               cursor: 'pointer',
-              padding: '4px 0',
             }}
           >
-            <span style={{ width: '28px', fontFamily: '"JetBrains Mono", monospace', fontSize: '12px', color: '#f2cc8f', fontWeight: 700 }}>
+            {drumsActive ? 'Drums: ON' : 'Drums: OFF'}
+          </button>
+          <button
+            onClick={() => {
+              const next = soundFx.toggleGroove();
+              onToggleBass(next);
+              if (!next) setDrumsActive(false);
+            }}
+            style={{
+              background: bassActive ? '#e07a5f' : '#81b29a',
+              color: '#0e1318',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '6px 12px',
+              fontWeight: 700,
+              fontSize: '11.5px',
+              cursor: 'pointer',
+            }}
+          >
+            {bassActive ? 'Stop Groove' : 'Auto Groove'}
+          </button>
+        </div>
+      </div>
+
+      {/* Playable 4x5 Fretboard */}
+      <div style={{ background: '#181412', borderRadius: '8px', padding: '10px', border: '1px solid #3c322c', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        {strings.map((s, sIdx) => (
+          <div key={s.name} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ width: '24px', fontFamily: '"JetBrains Mono", monospace', fontSize: '11.5px', color: '#f2cc8f', fontWeight: 700 }}>
               {s.name}
             </span>
-            <span style={{ flex: 1, height: s.name === 'E1' ? '4px' : s.name === 'A1' ? '3px' : '2px', background: 'linear-gradient(90deg, #8f9ba8, #d0d7df, #8f9ba8)', borderRadius: '2px' }} />
+            <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '4px', position: 'relative' }}>
+              {[0, 1, 2, 3, 4].map((fret) => {
+                const isActive = activeFret === `${sIdx}-${fret}`;
+                return (
+                  <button
+                    key={fret}
+                    onClick={() => pluck(sIdx, fret)}
+                    style={{
+                      position: 'relative',
+                      padding: '6px 4px',
+                      borderRadius: '4px',
+                      border: isActive ? '1px solid #f2cc8f' : '1px solid rgba(255,255,255,0.08)',
+                      background: isActive ? 'rgba(242, 204, 143, 0.25)' : 'rgba(255,255,255,0.04)',
+                      color: isActive ? '#fff' : '#b7c4d1',
+                      fontSize: '10.5px',
+                      fontFamily: '"JetBrains Mono", monospace',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {s.notes[fret]} <span style={{ opacity: 0.45, fontSize: '9px' }}>[{s.keys[fret].toUpperCase()}]</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Drum Pads */}
+      <div style={{ display: 'flex', gap: '6px' }}>
+        {(['kick', 'snare', 'hat'] as const).map((pad) => (
+          <button
+            key={pad}
+            onClick={() => soundFx.playDrum(pad)}
+            style={{
+              flex: 1,
+              background: 'rgba(255,255,255,0.05)',
+              border: '1px solid rgba(255,255,255,0.12)',
+              color: '#dbe6f2',
+              borderRadius: '6px',
+              padding: '5px 8px',
+              fontSize: '11px',
+              fontFamily: '"JetBrains Mono", monospace',
+              cursor: 'pointer',
+              textTransform: 'uppercase',
+            }}
+          >
+            {pad}
           </button>
         ))}
       </div>

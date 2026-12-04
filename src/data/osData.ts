@@ -15,6 +15,7 @@ export type AppId =
   | 'calendar'
   | 'browser'
   | 'romanticists'
+  | 'terminal'
   | 'wallpaper'
   | 'trash';
 

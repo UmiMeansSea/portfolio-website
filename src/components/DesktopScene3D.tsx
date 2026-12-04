@@ -1,14 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame } from '@react-three/fiber';
+import { soundFx } from '../utils/soundFx';
 
 function SubtleAtmosphere({ bassActive }: { bassActive: boolean }) {
   const icoRef = useRef<THREE.Mesh>(null);
+  const matRef = useRef<THREE.MeshStandardMaterial>(null);
   useFrame((state, delta) => {
     if (!icoRef.current) return;
-    icoRef.current.rotation.y += delta * 0.28;
-    icoRef.current.rotation.x += delta * 0.16;
-    icoRef.current.position.y = 1.15 + Math.sin(state.clock.elapsedTime * 0.6) * 0.08;
+    const pulse = soundFx.getPulseLevel();
+    icoRef.current.rotation.y += delta * (0.28 + pulse * 0.9);
+    icoRef.current.rotation.x += delta * (0.16 + pulse * 0.4);
+    icoRef.current.position.y = 1.15 + Math.sin(state.clock.elapsedTime * 0.6) * 0.08 + pulse * 0.08;
+    const s = 1 + pulse * 0.24;
+    icoRef.current.scale.set(s, s, s);
+    if (matRef.current) {
+      matRef.current.opacity = 0.22 + pulse * 0.35;
+    }
   });
 
   if (!bassActive) return null;
@@ -16,7 +24,7 @@ function SubtleAtmosphere({ bassActive }: { bassActive: boolean }) {
   return (
     <mesh ref={icoRef} position={[-2.6, 1.15, -1.0]}>
       <icosahedronGeometry args={[0.65, 1]} />
-      <meshStandardMaterial color="#a8dadc" wireframe transparent opacity={0.22} />
+      <meshStandardMaterial ref={matRef} color="#a8dadc" wireframe transparent opacity={0.22} />
     </mesh>
   );
 }
